@@ -206,27 +206,32 @@ export class PlatformRegistrationService implements RegistrationService {
       });
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
+    let responseText = '';
+    let status = 0;
+    let ok = false;
     try {
-      const response = await fetch(`${API_BASE_URL}${REGISTER_PATH}`, {
-        method: 'POST',
-        // `Accept` is set explicitly; `Content-Type` is left for `fetch`
-        // to derive so the multipart boundary is included.
-        headers: { Accept: 'application/json' },
-        body: formData,
-        signal: controller.signal,
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API_BASE_URL}${REGISTER_PATH}`);
+        xhr.setRequestHeader('Accept', 'application/json');
+        xhr.timeout = REQUEST_TIMEOUT_MS;
+        xhr.onload = () => {
+          status = xhr.status;
+          ok = xhr.status >= 200 && xhr.status < 300;
+          responseText = xhr.responseText ?? '';
+          resolve();
+        };
+        xhr.onerror = () => reject(new Error('Network request failed'));
+        xhr.onabort = () => reject(new Error('aborted'));
+        xhr.ontimeout = () => reject(new Error('timeout'));
+        xhr.send(formData);
       });
-      return await interpretRegistrationResponse(response);
     } catch (error) {
-      // No response reached us (DNS/offline/aborted): the only case
-      // shown as "could not reach the server".
       if (typeof __DEV__ !== 'undefined' && __DEV__) {
         const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
         console.log(`[register] no response (${reason})`);
       }
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof Error && error.message === 'timeout') {
         return {
           ok: false,
           message: 'Account creation is taking longer than expected. Check your connection and try again; your details are still saved on this screen.',
@@ -234,10 +239,11 @@ export class PlatformRegistrationService implements RegistrationService {
       }
       return {
         ok: false,
-        message: 'Could not reach the Tap & Pay server. Check your internet connection. For a local build, make sure your phone can reach the API server on the same network.',
+        message: 'Could not reach the Gantbya Pay server. Check your internet connection. For a local build, make sure your phone can reach the API server on the same network.',
       };
-    } finally {
-      clearTimeout(timeout);
     }
+
+    const response = new Response(responseText, { status, statusText: ok ? 'OK' : 'Error' });
+    return await interpretRegistrationResponse(response);
   }
 }

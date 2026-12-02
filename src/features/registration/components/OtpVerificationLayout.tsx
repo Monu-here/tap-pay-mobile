@@ -10,12 +10,13 @@ import { AppBackButton } from '@/components/ui/app-back-button';
  */
 
 import { type ReactNode, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { Brand, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { OtpInput, type OtpInputRef } from './OtpInput';
 
@@ -86,7 +87,10 @@ export function OtpVerificationLayout({
   resendEmailStatus,
 }: OtpVerificationLayoutProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const shownError = codeError ?? formError;
+
+  const styles = createStyles(theme);
 
   const resendView: ReactNode = canResend ? (
     <Pressable accessibilityRole="button" hitSlop={8} onPress={onResend} style={styles.resendButton}>
@@ -139,7 +143,7 @@ export function OtpVerificationLayout({
                   : { ios: 'envelope.fill', android: 'email', web: 'email' }
               }
               size={20}
-              tintColor={Brand.primary}
+              tintColor={theme.actionPrimary}
             />
           </View>
           <View style={styles.destinationTextWrap}>
@@ -212,10 +216,11 @@ export function OtpVerificationLayout({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ReturnType<typeof useTheme>) {
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Brand.white,
+    backgroundColor: theme.background,
   },
   headerRow: {
     flexDirection: 'row',
@@ -227,13 +232,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Brand.inputBackground,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   backIcon: {
     fontSize: 18,
-    color: Brand.text,
+    color: theme.text,
     fontWeight: '600',
   },
   stepIndicator: {
@@ -241,20 +246,20 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   stepLabel: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
   progressTrack: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
-    backgroundColor: Brand.divider,
+    backgroundColor: theme.surfaceSecondary,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: Brand.teal.primary,
+    backgroundColor: theme.actionPrimary,
   },
   scrollContent: {
     paddingHorizontal: Spacing.four,
@@ -265,13 +270,13 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   title: {
-    color: Brand.text,
+    color: theme.text,
     fontSize: 26,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
   message: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 15,
     lineHeight: 22,
   },
@@ -281,13 +286,13 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.three,
     borderRadius: 14,
-    backgroundColor: Brand.inputBackground,
+    backgroundColor: theme.surfaceSecondary,
   },
   destinationIconWrap: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Brand.white,
+    backgroundColor: theme.surfacePrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -296,19 +301,19 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   destinationLabel: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   destination: {
-    color: Brand.text,
+    color: theme.text,
     fontSize: 15,
     fontWeight: '600',
   },
   error: {
-    color: Brand.error,
+    color: theme.error,
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
@@ -316,12 +321,12 @@ const styles = StyleSheet.create({
   devHint: {
     padding: Spacing.three,
     borderRadius: 12,
-    backgroundColor: Brand.teal.light,
+    backgroundColor: theme.surfaceElevated,
     borderLeftWidth: 3,
-    borderLeftColor: Brand.teal.primary,
+    borderLeftColor: theme.actionPrimary,
   },
   devHintText: {
-    color: Brand.teal.text,
+    color: theme.text,
     fontSize: 12,
     lineHeight: 18,
     fontWeight: '500',
@@ -337,12 +342,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   resendActive: {
-    color: Brand.primary,
+    color: theme.actionPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
   resendWaiting: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 14,
   },
   changeButton: {
@@ -350,12 +355,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   changeText: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 14,
     fontWeight: '600',
   },
   note: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
     fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
@@ -368,21 +373,22 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   emailResendText: {
-    color: Brand.primary,
+    color: theme.actionPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   emailResendBusy: {
-    color: Brand.textSecondary,
+    color: theme.textSecondary,
   },
   emailResendStatus: {
-    color: Brand.teal.text,
+    color: theme.text,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
     textAlign: 'center',
   },
   emailResendStatusError: {
-    color: Brand.error,
+    color: theme.error,
   },
 });
+}

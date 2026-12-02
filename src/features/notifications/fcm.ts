@@ -1,6 +1,5 @@
 import * as Device from 'expo-device';
 import { NativeModules, Platform, PermissionsAndroid, TurboModuleRegistry } from 'react-native';
-import type { RemoteMessage } from '@react-native-firebase/messaging';
 
 import { getSession } from '@/features/auth/session';
 import { registerFcmDevice, removeFcmDevice, removeAllFcmDevices } from '@/features/passenger/services/passengerApi';
@@ -142,7 +141,7 @@ export async function registerCurrentDeviceForFcm(
     });
 
     if (!result.ok) {
-      return { ok: false, reason: 'api', message: result.message ?? 'Could not register this device with Tap & Pay API.' };
+      return { ok: false, reason: 'api', message: result.message ?? 'Could not register this device with Gantbya Pay API.' };
     }
 
     registeredFcmToken = token;

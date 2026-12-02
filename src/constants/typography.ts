@@ -14,55 +14,64 @@ export const FontFamilies = {
 } as const;
 
 /**
- * Standard Typography Hierarchy:
- * - Main headings: 800 (ExtraBold)
- * - Page titles:   700 (Bold)
- * - Buttons:       700 (Bold)
- * - Subheadings:   600 (SemiBold)
- * - Body text:     400 (Regular)
- * - Small labels:  500 (Medium)
+ * Gantbya Pay Typography System
+ *
+ * Clean, legible hierarchy built on Plus Jakarta Sans:
+ * - Display / Balances: 700 (Bold) with tabular figures
+ * - Page Titles:        700 (Bold)
+ * - Section Headings:   600 (SemiBold)
+ * - Buttons / Actions:  600 (SemiBold)
+ * - Body Text:          400 (Regular)
+ * - Labels / Captions:  500 (Medium)
  */
 export const Typography = StyleSheet.create({
-  // Main Headings -> 800 (ExtraBold)
-  display: { fontFamily: FontFamilies.extraBold, fontSize: 34, lineHeight: 42 } as TextStyle,
-  mainHeading: { fontFamily: FontFamilies.extraBold, fontSize: 30, lineHeight: 38 } as TextStyle,
+  // Display & Financial Balances
+  display: { fontFamily: FontFamilies.bold, fontSize: 30, lineHeight: 38, letterSpacing: -0.5 } as TextStyle,
+  mainHeading: { fontFamily: FontFamilies.bold, fontSize: 26, lineHeight: 34, letterSpacing: -0.4 } as TextStyle,
+  walletAmount: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  } as TextStyle,
 
-  // Page Titles -> 700 (Bold)
-  screenTitle: { fontFamily: FontFamilies.bold, fontSize: 28, lineHeight: 36 } as TextStyle,
-  pageTitle: { fontFamily: FontFamilies.bold, fontSize: 24, lineHeight: 32 } as TextStyle,
-  walletAmount: { fontFamily: FontFamilies.bold, fontSize: 30, lineHeight: 38 } as TextStyle,
+  // Page & Screen Titles
+  screenTitle: { fontFamily: FontFamilies.bold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 } as TextStyle,
+  pageTitle: { fontFamily: FontFamilies.bold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 } as TextStyle,
 
-  // Buttons -> 700 (Bold)
-  button: { fontFamily: FontFamilies.bold, fontSize: 16 } as TextStyle,
+  // Section Headings
+  sectionTitle: { fontFamily: FontFamilies.semiBold, fontSize: 17, lineHeight: 24, letterSpacing: -0.2 } as TextStyle,
+  subheading: { fontFamily: FontFamilies.semiBold, fontSize: 15, lineHeight: 22 } as TextStyle,
 
-  // Subheadings -> 600 (SemiBold)
-  sectionTitle: { fontFamily: FontFamilies.semiBold, fontSize: 20, lineHeight: 28 } as TextStyle,
-  subheading: { fontFamily: FontFamilies.semiBold, fontSize: 18, lineHeight: 26 } as TextStyle,
+  // Interactive Controls
+  button: { fontFamily: FontFamilies.semiBold, fontSize: 15, lineHeight: 20 } as TextStyle,
 
-  // Body Text -> 400 (Regular)
-  body: { fontFamily: FontFamilies.regular, fontSize: 16, lineHeight: 24 } as TextStyle,
-  bodySmall: { fontFamily: FontFamilies.regular, fontSize: 14, lineHeight: 20 } as TextStyle,
-  secondary: { fontFamily: FontFamilies.regular, fontSize: 14, lineHeight: 20 } as TextStyle,
-  inputValue: { fontFamily: FontFamilies.regular, fontSize: 16 } as TextStyle,
+  // Body Copy
+  body: { fontFamily: FontFamilies.regular, fontSize: 15, lineHeight: 22 } as TextStyle,
+  bodySmall: { fontFamily: FontFamilies.regular, fontSize: 13, lineHeight: 19 } as TextStyle,
+  secondary: { fontFamily: FontFamilies.regular, fontSize: 13, lineHeight: 19 } as TextStyle,
+  inputValue: { fontFamily: FontFamilies.regular, fontSize: 15, lineHeight: 20 } as TextStyle,
 
-  // Small Labels -> 500 (Medium)
+  // Labels & Metadata
   smallLabel: { fontFamily: FontFamilies.medium, fontSize: 12, lineHeight: 16 } as TextStyle,
-  inputLabel: { fontFamily: FontFamilies.medium, fontSize: 14, lineHeight: 18 } as TextStyle,
-  navigationLabel: { fontFamily: FontFamilies.medium, fontSize: 12, lineHeight: 16 } as TextStyle,
-  badge: { fontFamily: FontFamilies.medium, fontSize: 11, lineHeight: 14 } as TextStyle,
-  transactionStatus: { fontFamily: FontFamilies.medium, fontSize: 12 } as TextStyle,
-  error: { fontFamily: FontFamilies.medium, fontSize: 13, lineHeight: 19 } as TextStyle,
+  inputLabel: { fontFamily: FontFamilies.medium, fontSize: 13, lineHeight: 18 } as TextStyle,
+  navigationLabel: { fontFamily: FontFamilies.medium, fontSize: 11, lineHeight: 14 } as TextStyle,
+  badge: { fontFamily: FontFamilies.semiBold, fontSize: 11, lineHeight: 14 } as TextStyle,
+  transactionStatus: { fontFamily: FontFamilies.medium, fontSize: 11, lineHeight: 14 } as TextStyle,
+  error: { fontFamily: FontFamilies.medium, fontSize: 13, lineHeight: 18 } as TextStyle,
+  tabular: { fontVariant: ['tabular-nums'] } as TextStyle,
 
-  // Supporting emphasis
+  // Supporting Emphasis
   italicDescription: {
     fontFamily: FontFamilies.regularItalic,
     fontSize: 14,
     lineHeight: 20,
   } as TextStyle,
   promotional: {
-    fontFamily: FontFamilies.boldItalic,
-    fontSize: 22,
-    lineHeight: 30,
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 18,
+    lineHeight: 26,
   } as TextStyle,
 });
 

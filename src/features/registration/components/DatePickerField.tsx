@@ -1,28 +1,20 @@
-import { AppText } from '@/components/typography/app-text';
-/**
- * Pressable date field used on the Personal Information screen.
- *
- * Looks and lays out like `FormTextField` (same label row, rounded grey
- * container, 52px height, inline error) but is a `Pressable` that opens a
- * picker modal rather than a `TextInput` — dates are chosen, never typed.
- */
-
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/typography/app-text';
+import { IconSizes, Radius, Spacing, TouchTargets } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 type SymbolName = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
 export type DatePickerFieldProps = {
   label: string;
-  /** Currently selected value, already formatted for display. */
   value: string | null;
   placeholder: string;
   onPress: () => void;
   error?: string | null;
   required?: boolean;
-  /** Small suffix shown on the right, e.g. `BS`. */
   suffix?: string;
 };
 
@@ -35,39 +27,54 @@ export function DatePickerField({
   required,
   suffix,
 }: DatePickerFieldProps) {
+  const theme = useTheme();
   const hasError = Boolean(error);
   const icon: SymbolName = { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' };
 
   return (
     <View style={styles.field}>
       <View style={styles.labelRow}>
-        <AppText style={styles.fieldLabel}>{label}</AppText>
-        {required && <AppText style={styles.requiredMark}>*</AppText>}
+        <AppText style={[styles.fieldLabel, { color: theme.text }]}>{label}</AppText>
+        {required ? <AppText style={[styles.requiredMark, { color: theme.error }]}>*</AppText> : null}
       </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
-        style={[styles.container, hasError && styles.containerError]}
+        style={[
+          styles.container,
+          {
+            backgroundColor: theme.surfacePrimary,
+            borderColor: hasError ? theme.error : theme.border,
+          },
+        ]}
       >
         <SymbolView
           name={icon}
-          size={18}
-          tintColor={hasError ? Brand.error : Brand.textSecondary}
+          size={IconSizes.small}
+          tintColor={hasError ? theme.error : theme.textMuted}
         />
-        <AppText style={[styles.value, !value && styles.placeholder]} numberOfLines={1}>
+        <AppText
+          style={[
+            styles.value,
+            { color: value ? theme.text : theme.textMuted },
+          ]}
+          numberOfLines={1}
+        >
           {value ?? placeholder}
         </AppText>
-        {suffix && <AppText style={styles.suffix}>{suffix}</AppText>}
+        {suffix ? (
+          <AppText style={[styles.suffix, { color: theme.textMuted }]}>{suffix}</AppText>
+        ) : null}
       </Pressable>
-      {hasError && <AppText style={styles.fieldError}>{error}</AppText>}
+      {hasError ? <AppText style={[styles.fieldError, { color: theme.error }]}>{error}</AppText> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   field: {
-    gap: Spacing.one,
+    gap: 6,
   },
   labelRow: {
     flexDirection: 'row',
@@ -75,45 +82,34 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   fieldLabel: {
-    color: Brand.text,
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
   },
   requiredMark: {
-    color: Brand.error,
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: FontFamilies.bold,
+    fontSize: 13,
   },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    backgroundColor: Brand.inputBackground,
-    borderRadius: 14,
-    paddingHorizontal: Spacing.three,
-    height: 52,
-  },
-  containerError: {
+    gap: 10,
     borderWidth: 1,
-    borderColor: Brand.error,
+    borderRadius: Radius.medium,
+    paddingHorizontal: 14,
+    height: TouchTargets.input,
   },
   value: {
     flex: 1,
-    color: Brand.text,
-    fontSize: 16,
-  },
-  placeholder: {
-    color: Brand.textSecondary,
+    fontSize: 15,
   },
   suffix: {
-    color: Brand.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
   fieldError: {
-    color: Brand.error,
+    fontFamily: FontFamilies.medium,
     fontSize: 12,
-    marginTop: Spacing.half,
+    marginTop: 2,
   },
 });

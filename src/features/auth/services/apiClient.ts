@@ -149,7 +149,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (error instanceof Error && error.name === 'AbortError') {
       return { ok: false, status: 0, kind: 'timeout', message: 'Request timed out. Please check your connection to the server.', data: null };
     }
-    return { ok: false, status: 0, kind: 'network', message: 'Unable to connect to Tap & Pay server. Please check your network.', data: null };
+    return { ok: false, status: 0, kind: 'network', message: 'Unable to connect to Gantbya Pay server. Please check your network.', data: null };
   } finally {
     clearTimeout(timeout);
   }

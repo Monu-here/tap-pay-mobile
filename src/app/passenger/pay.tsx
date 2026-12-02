@@ -1,5 +1,3 @@
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -7,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -19,9 +17,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { Spacing } from '@/constants/theme';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { IconSizes, Radius, Spacing, TouchTargets } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getMpinStatus,
@@ -82,7 +86,6 @@ export default function PassengerPayScreen() {
   const handleScan = useCallback(
     async (payload: string) => {
       const now = Date.now();
-      // Prevent duplicate rapid scans
       if (now - lastScannedTimeRef.current < 2500) return;
       if (isScanningRef.current || loading || quote || ticket) return;
 
@@ -108,12 +111,12 @@ export default function PassengerPayScreen() {
         } else {
           setError(
             result.message ||
-              'Invalid or unrecognized Tap & Pay transit QR. Please make sure you are scanning an authorized driver QR code.',
+              'Invalid or unrecognized transit QR. Scan an authorized Gantbya Pay driver QR code.',
           );
           setQrPayload(null);
         }
       } catch {
-        setError('Network error while verifying trip QR. Please check your connection and retry.');
+        setError('Network error while verifying trip QR. Check your connection and retry.');
         setQrPayload(null);
       } finally {
         setLoading(false);
@@ -144,7 +147,7 @@ export default function PassengerPayScreen() {
   const submitPayment = async () => {
     if (!qrPayload || !idempotencyKey || paying) return;
     if (!/^\d{4}$/.test(mpinInput)) {
-      setMpinError('Enter your four-digit MPIN to authorize this fare.');
+      setMpinError('Enter your 4-digit MPIN to authorize this fare.');
       return;
     }
     setPaying(true);
@@ -161,11 +164,16 @@ export default function PassengerPayScreen() {
         setMpinModalVisible(false);
         setMpinInput('');
       } else {
-        setMpinError(result.message || 'Payment could not be confirmed. Check your transaction history before retrying.');
+        setMpinError(
+          result.message ||
+            'Payment could not be confirmed. Check your transaction history before retrying.',
+        );
         setMpinInput('');
       }
     } catch {
-      setMpinError('Connection dropped during confirmation. Re-enter your MPIN to safely check or retry this same payment.');
+      setMpinError(
+        'Connection dropped during confirmation. Re-enter your MPIN to safely check or retry.',
+      );
       setMpinInput('');
     } finally {
       setPaying(false);
@@ -190,393 +198,448 @@ export default function PassengerPayScreen() {
 
   const handleOpenSettings = () => {
     Linking.openSettings().catch(() => {
-      Alert.alert('Unable to open settings', 'Open your device settings and allow camera access for Tap & Pay.');
+      Alert.alert(
+        'Unable to open settings',
+        'Open your device settings and allow camera access for Gantbya Pay.',
+      );
     });
   };
 
+  const isScannerActive = !ticket && !quote;
+
   return (
-    <View style={[styles.container, { backgroundColor: theme.background, paddingBottom: insets.bottom }]}>
-      <StatusBar style="light" />
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isScannerActive && permission?.granted ? 'light' : theme.isDark ? 'light' : 'dark'} />
 
-      {/* Gradient Header */}
-      <LinearGradient
-        colors={['#003049', '#001824']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.header, { paddingTop: insets.top + 12 }]}
-      >
-        <AppBackButton />
-        <View style={styles.headerTitleWrap}>
-          <AppText style={styles.title}>Scan & Pay</AppText>
-          <AppText style={styles.subtitle}>Hold camera to the driver&apos;s QR code</AppText>
-        </View>
+      {isScannerActive && permission?.granted ? (
+        /* Focused Camera Scanner Mode */
+        <View style={styles.scannerRoot}>
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            enableTorch={torchOn}
+            onBarcodeScanned={loading ? undefined : ({ data }) => void handleScan(data)}
+          />
 
-        {/* Torch Toggle */}
-        {!ticket && !quote && permission?.granted ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setTorchOn((prev) => !prev)}
-            style={[styles.torchButton, torchOn && styles.torchButtonActive]}
-            hitSlop={8}
-          >
-            <SymbolView
-              name={{
-                ios: torchOn ? 'bolt.fill' : 'bolt.slash.fill',
-                android: torchOn ? 'flash_on' : 'flash_off',
-                web: torchOn ? 'flash_on' : 'flash_off',
-              }}
-              size={18}
-              tintColor={torchOn ? '#FDB94D' : '#FDF0D5'}
-            />
-          </Pressable>
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </LinearGradient>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollBody}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-      >
-        {/* Scanner View */}
-        {!ticket && !quote && (
-          <View style={styles.scannerWrapper}>
-            {!permission?.granted ? (
-              <View style={[styles.centerCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
-                <View style={[styles.permIconBox, { backgroundColor: '#003049' }]}>
-                  <SymbolView
-                    name={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }}
-                    size={32}
-                    tintColor="#FDF0D5"
-                  />
-                </View>
-                <AppText style={[styles.cardTitle, { color: theme.text }]}>Camera Permission Required</AppText>
-                <AppText style={[styles.bodyText, { color: theme.textSecondary }]}>
-                  Scan &amp; Pay needs camera access to scan driver payment QR codes on public buses.
-                </AppText>
-                <Pressable onPress={requestPermission} style={styles.primaryButton}>
-                  <AppText style={styles.primaryText}>Grant Camera Access</AppText>
-                </Pressable>
-                <Pressable onPress={handleOpenSettings} style={[styles.secondaryButton, { borderColor: theme.border }]}>
-                  <AppText style={[styles.secondaryText, { color: theme.textSecondary }]}>Open App Settings</AppText>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.cameraBox}>
-                <CameraView
-                  style={StyleSheet.absoluteFill}
-                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                  enableTorch={torchOn}
-                  onBarcodeScanned={loading ? undefined : ({ data }) => void handleScan(data)}
-                />
-
-                {/* Mask & Reticle Viewfinder Frame */}
-                <View style={styles.viewfinderOverlay}>
-                  <View style={styles.maskTop} />
-                  <View style={styles.maskMiddleRow}>
-                    <View style={styles.maskSide} />
-                    <View style={styles.reticleFrame}>
-                      {/* 4 Corner Markers — Crimson Red */}
-                      <View style={[styles.corner, styles.cornerTL]} />
-                      <View style={[styles.corner, styles.cornerTR]} />
-                      <View style={[styles.corner, styles.cornerBL]} />
-                      <View style={[styles.corner, styles.cornerBR]} />
-
-                      {loading ? (
-                        <View style={styles.loadingContainer}>
-                          <ActivityIndicator size="small" color="#FDF0D5" />
-                          <AppText style={styles.loadingReticleText}>Verifying fare…</AppText>
-                        </View>
-                      ) : null}
-                    </View>
-                    <View style={styles.maskSide} />
-                  </View>
-                  <View style={styles.maskBottom}>
-                    <AppText style={styles.cameraInstruction}>
-                      Scan the driver&apos;s QR code
-                    </AppText>
-                    <AppText style={styles.cameraSubInstruction}>
-                      Position the code inside the frame
-                    </AppText>
-                  </View>
-                </View>
-              </View>
-            )}
-          </View>
-        )}
-
-        {!ticket && !quote && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show my transit QR pass"
-            onPress={() => router.push('/passenger/qr' as never)}
-            style={[styles.myQrButton, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}
-          >
-            <View style={[styles.myQrIconBox, { backgroundColor: '#003049' }]}>
-              <SymbolView
-                name={{ ios: 'qrcode', android: 'qr_code', web: 'qr_code' }}
-                size={22}
-                tintColor="#FDF0D5"
-              />
+          {/* Top Bar Overlay */}
+          <View style={[styles.cameraTopBar, { paddingTop: insets.top + 10 }]}>
+            <AppBackButton tone="overlay" fallbackHref="/(tabs)/home" />
+            <View style={styles.cameraHeaderCenter}>
+              <AppText style={styles.cameraHeaderTitle}>Scan &amp; Pay</AppText>
+              <AppText style={styles.cameraHeaderSub}>Align driver QR inside frame</AppText>
             </View>
-            <View style={styles.myQrCopy}>
-              <AppText style={[styles.myQrTitle, { color: theme.text }]}>Show My QR Pass</AppText>
-              <AppText style={[styles.myQrSubtitle, { color: theme.textSecondary }]}>Present your transit pass to the driver</AppText>
-            </View>
-            <SymbolView
-              name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-              size={18}
-              tintColor={theme.textMuted}
-            />
-          </Pressable>
-        )}
-
-        {!ticket && !quote ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/passenger/journey' as never)}
-            style={styles.secondaryButton}
-          >
-            <AppText style={styles.secondaryText}>Start a journey and pay at your exit</AppText>
-          </Pressable>
-        ) : null}
-
-        {/* Fare Quote & Confirmation Card */}
-        {quote && !ticket && (
-          <View style={[styles.quoteCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
-            <View style={styles.quoteBadgeRow}>
-              <View style={[styles.verifiedBadge, { backgroundColor: 'rgba(27,138,90,0.12)' }]}>
-                <SymbolView
-                  name={{ ios: 'checkmark.shield.fill', android: 'verified', web: 'verified' }}
-                  size={12}
-                  tintColor="#1B8A5A"
-                />
-                <AppText style={[styles.verifiedBadgeText, { color: '#1B8A5A' }]}>VERIFIED TRIP QUOTE</AppText>
-              </View>
-              <AppText style={[styles.refText, { color: theme.textMuted }]}>Ref: {quote.trip_reference}</AppText>
-            </View>
-
-            <AppText style={[styles.quoteRouteName, { color: theme.text }]}>{quote.route.name}</AppText>
-            <AppText style={[styles.quoteCompanyBus, { color: theme.textSecondary }]}>
-              {quote.company.name ? `${quote.company.name} • ` : ''}Bus {quote.bus.bus_number}
-            </AppText>
-            <View style={[styles.recipientCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
-              {quote.driver.photo_url ? (
-                <Image source={{ uri: quote.driver.photo_url }} style={styles.driverPhoto} />
-              ) : (
-                <View style={[styles.driverPhotoFallback, { backgroundColor: '#003049' }]}>
-                  <SymbolView name={{ ios: 'person.fill', android: 'person', web: 'person' }} size={20} tintColor="#FDF0D5" />
-                </View>
-              )}
-              <View style={styles.recipientCopy}>
-                <AppText style={styles.recipientLabel}>VERIFIED DRIVER</AppText>
-                <AppText style={[styles.recipientName, { color: theme.text }]}>{quote.driver.name || 'Driver identity unavailable'}</AppText>
-                <AppText style={[styles.recipientDetail, { color: theme.textSecondary }]}>
-                  Fare paid via Tap &amp; Pay — not a personal transfer.
-                </AppText>
-              </View>
-              {quote.driver.verified ? (
-                <SymbolView name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }} size={20} tintColor="#1B8A5A" />
-              ) : null}
-            </View>
-
-            {quote.fare.boarding_stop_name ? (
-              <View style={styles.stopRow}>
-                <SymbolView
-                  name={{ ios: 'mappin.circle.fill', android: 'place', web: 'place' }}
-                  size={14}
-                  tintColor={theme.actionPrimary}
-                />
-                <AppText style={[styles.stopText, { color: theme.textSecondary }]}>Boarding: {quote.fare.boarding_stop_name}</AppText>
-              </View>
-            ) : null}
-
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-            <View style={styles.amountBreakdown}>
-              <View style={styles.amountRow}>
-                <AppText style={[styles.amountLabel, { color: theme.textSecondary }]}>Trip Fare</AppText>
-                <AppText style={[styles.fareAmount, { color: theme.text }]}>
-                  NPR {quote.fare.amount_formatted || `Rs. ${(quote.fare.amount_minor / 100).toFixed(2)}`}
-                </AppText>
-              </View>
-              <View style={styles.amountRow}>
-                <AppText style={[styles.amountLabel, { color: theme.textSecondary }]}>Wallet Balance</AppText>
-                <AppText style={[styles.balanceAmount, { color: theme.textSecondary }]}>
-                  NPR {quote.wallet.balance_formatted || `Rs. ${(quote.wallet.balance_minor / 100).toFixed(2)}`}
-                </AppText>
-              </View>
-            </View>
-
-            {insufficientBalance ? (
-              <View style={[styles.warningBox, { backgroundColor: 'rgba(193,18,31,0.08)', borderColor: 'rgba(193,18,31,0.2)' }]}>
-                <SymbolView
-                  name={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
-                  size={16}
-                  tintColor="#C1121F"
-                />
-                <AppText style={[styles.warningText, { color: '#C1121F' }]}>
-                  Insufficient funds. Please top up your wallet before paying.
-                </AppText>
-              </View>
-            ) : (
-              <AppText style={[styles.securityNotice, { color: theme.textMuted }]}>
-                Fare set by active fare rules. Review driver details and authorize with your MPIN.
-              </AppText>
-            )}
-
             <Pressable
-              disabled={paying || insufficientBalance || !quote.driver.verified}
-              onPress={() => void confirmPayment()}
-              style={[
-                styles.primaryButton,
-                (paying || insufficientBalance || !quote.driver.verified) && styles.disabledButton,
+              accessibilityRole="button"
+              accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
+              onPress={() => setTorchOn((prev) => !prev)}
+              style={[styles.torchButton, torchOn && styles.torchButtonActive]}
+              hitSlop={8}
+            >
+              <SymbolView
+                name={{
+                  ios: torchOn ? 'bolt.fill' : 'bolt.slash',
+                  android: torchOn ? 'flash_on' : 'flash_off',
+                  web: torchOn ? 'flash_on' : 'flash_off',
+                }}
+                size={IconSizes.medium}
+                tintColor={torchOn ? '#FBBF24' : '#FFFFFF'}
+              />
+            </Pressable>
+          </View>
+
+          {/* Viewfinder Mask & Green Reticle */}
+          <View style={styles.viewfinderOverlay} pointerEvents="none">
+            <View style={styles.maskTop} />
+            <View style={styles.maskMiddleRow}>
+              <View style={styles.maskSide} />
+              <View style={styles.reticleFrame}>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
+
+                {loading ? (
+                  <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <AppText style={styles.loadingReticleText}>Verifying fare…</AppText>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.maskSide} />
+            </View>
+            <View style={styles.maskBottom}>
+              {error ? (
+                <View style={styles.cameraErrorPill}>
+                  <AppText style={styles.cameraErrorText}>{error}</AppText>
+                  <Pressable onPress={reset} hitSlop={8}>
+                    <AppText style={styles.cameraRetryText}>Try again</AppText>
+                  </Pressable>
+                </View>
+              ) : (
+                <AppText style={styles.cameraInstruction}>
+                  Hold steady over the bus fare QR code
+                </AppText>
+              )}
+            </View>
+          </View>
+
+          {/* Bottom Utility Strip */}
+          <View
+            style={[
+              styles.cameraBottomSheet,
+              {
+                backgroundColor: theme.surfacePrimary,
+                borderTopColor: theme.border,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show my transit QR pass"
+              onPress={() => router.push('/passenger/qr' as never)}
+              style={({ pressed }) => [
+                styles.bottomActionRow,
+                { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+                pressed && styles.pressed,
               ]}
             >
-              <AppText style={styles.primaryText}>
-                {insufficientBalance
-                  ? 'Insufficient Balance'
-                  : !quote.driver.verified
-                    ? 'Driver could not be verified'
-                    : mpinConfigured === null
-                      ? 'Check payment security'
-                      : mpinConfigured
-                        ? 'Review & Enter MPIN'
-                        : 'Set Up MPIN to Pay'}
+              <SymbolView
+                name={{ ios: 'qrcode', android: 'qr_code', web: 'qr_code' }}
+                size={IconSizes.medium}
+                tintColor={theme.actionPrimary}
+              />
+              <View style={styles.bottomActionCopy}>
+                <AppText style={[styles.bottomActionTitle, { color: theme.text }]}>
+                  Show My QR Pass
+                </AppText>
+                <AppText style={[styles.bottomActionSub, { color: theme.textSecondary }]}>
+                  Let the driver scan your pass instead
+                </AppText>
+              </View>
+              <SymbolView
+                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                size={IconSizes.xs}
+                tintColor={theme.textMuted}
+              />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/passenger/journey' as never)}
+              style={styles.journeyLink}
+            >
+              <AppText style={[styles.journeyLinkText, { color: theme.actionPrimary }]}>
+                Boarding a stop-based journey? Start here
               </AppText>
             </Pressable>
-            {mpinStatusError ? (
-              <View style={[styles.errorCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
-                <AppText style={[styles.errorText, { color: theme.textSecondary }]}>{mpinStatusError}</AppText>
-                <Pressable onPress={() => void confirmPayment()} style={[styles.errorRetryButton, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-                  <AppText style={[styles.errorRetryText, { color: theme.text }]}>Retry security check</AppText>
+          </View>
+        </View>
+      ) : (
+        /* Permission / Fare Quote / Digital Ticket Modes */
+        <>
+          <AppScreenHeader
+            title={ticket ? 'Payment Receipt' : quote ? 'Confirm Fare' : 'Scan & Pay'}
+            subtitle={quote ? `Ref ${quote.trip_reference}` : undefined}
+            backButton={{ fallbackHref: '/(tabs)/home' }}
+          />
+
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollBody,
+              { paddingBottom: insets.bottom + Spacing.five },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          >
+            {/* Camera Permission Request */}
+            {isScannerActive && !permission?.granted ? (
+              <View style={styles.permissionContainer}>
+                <View
+                  style={[
+                    styles.permissionCard,
+                    { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={[styles.permIconBox, { backgroundColor: theme.brandSoft }]}>
+                    <SymbolView
+                      name={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }}
+                      size={IconSizes.xl}
+                      tintColor={theme.actionPrimary}
+                    />
+                  </View>
+                  <AppText style={[styles.permTitle, { color: theme.text }]}>
+                    Camera access needed
+                  </AppText>
+                  <AppText style={[styles.permBody, { color: theme.textSecondary }]}>
+                    Gantbya Pay uses your camera to scan the driver&apos;s QR code on public buses.
+                  </AppText>
+                  <PrimaryButton
+                    label="Allow Camera Access"
+                    onPress={requestPermission}
+                    style={styles.fullWidth}
+                  />
+                  <PrimaryButton
+                    label="Open Device Settings"
+                    variant="outline"
+                    onPress={handleOpenSettings}
+                    style={styles.fullWidth}
+                  />
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/passenger/qr' as never)}
+                  style={[
+                    styles.bottomActionRow,
+                    { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                  ]}
+                >
+                  <SymbolView
+                    name={{ ios: 'qrcode', android: 'qr_code', web: 'qr_code' }}
+                    size={IconSizes.medium}
+                    tintColor={theme.actionPrimary}
+                  />
+                  <View style={styles.bottomActionCopy}>
+                    <AppText style={[styles.bottomActionTitle, { color: theme.text }]}>
+                      Show My QR Pass
+                    </AppText>
+                    <AppText style={[styles.bottomActionSub, { color: theme.textSecondary }]}>
+                      Present your transit pass to the driver
+                    </AppText>
+                  </View>
+                  <SymbolView
+                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                    size={IconSizes.xs}
+                    tintColor={theme.textMuted}
+                  />
                 </Pressable>
               </View>
             ) : null}
 
-            {insufficientBalance ? (
-              <Pressable
-                onPress={() => router.push('/(tabs)/wallet' as never)}
-                style={[styles.addMoneyButton, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-              >
-                <AppText style={[styles.addMoneyText, { color: theme.text }]}>Add Money to Wallet</AppText>
-              </Pressable>
-            ) : null}
+            {/* Fare Quote Confirmation */}
+            {quote && !ticket ? (
+              <View style={styles.section}>
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={styles.quoteTopRow}>
+                    <StatusBadge label="VERIFIED TRIP" tone="success" />
+                    <AppText style={[styles.refText, { color: theme.textMuted }]}>
+                      {quote.trip_reference}
+                    </AppText>
+                  </View>
 
-            <Pressable disabled={paying} onPress={reset} style={styles.secondaryButton}>
-              <AppText style={[styles.secondaryText, { color: theme.textSecondary }]}>Cancel</AppText>
-            </Pressable>
-          </View>
-        )}
+                  <View style={styles.routeBlock}>
+                    <AppText style={[styles.quoteRouteName, { color: theme.text }]}>
+                      {quote.route.name}
+                    </AppText>
+                    <AppText style={[styles.quoteCompanyBus, { color: theme.textSecondary }]}>
+                      {quote.company.name ? `${quote.company.name} · ` : ''}
+                      Bus {quote.bus.bus_number}
+                    </AppText>
+                    {quote.fare.boarding_stop_name ? (
+                      <AppText style={[styles.stopText, { color: theme.textMuted }]}>
+                        Boarding at {quote.fare.boarding_stop_name}
+                      </AppText>
+                    ) : null}
+                  </View>
 
-        {/* Digital Ticket / Receipt */}
-        {ticket && (
-          <View style={[styles.ticketCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
-            <View style={styles.successHeader}>
-              <View style={styles.successIconCircle}>
-                <SymbolView
-                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                  size={22}
-                  tintColor="#FFFFFF"
+                  <View
+                    style={[
+                      styles.driverRow,
+                      { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+                    ]}
+                  >
+                    {quote.driver.photo_url ? (
+                      <Image source={{ uri: quote.driver.photo_url }} style={styles.driverPhoto} />
+                    ) : (
+                      <View style={[styles.driverPhotoFallback, { backgroundColor: theme.brandSoft }]}>
+                        <SymbolView
+                          name={{ ios: 'person.fill', android: 'person', web: 'person' }}
+                          size={IconSizes.medium}
+                          tintColor={theme.actionPrimary}
+                        />
+                      </View>
+                    )}
+                    <View style={styles.driverCopy}>
+                      <AppText style={[styles.driverLabel, { color: theme.textMuted }]}>
+                        DRIVER
+                      </AppText>
+                      <AppText style={[styles.driverName, { color: theme.text }]}>
+                        {quote.driver.name || 'Driver unavailable'}
+                      </AppText>
+                    </View>
+                    {quote.driver.verified ? (
+                      <SymbolView
+                        name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }}
+                        size={IconSizes.medium}
+                        tintColor={theme.success}
+                      />
+                    ) : null}
+                  </View>
+
+                  <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+                  <View style={styles.amountRows}>
+                    <View style={styles.amountRow}>
+                      <AppText style={[styles.amountLabel, { color: theme.textSecondary }]}>
+                        Trip fare
+                      </AppText>
+                      <AppText style={[styles.fareAmount, { color: theme.text }]}>
+                        NPR{' '}
+                        {quote.fare.amount_formatted ||
+                          `Rs. ${(quote.fare.amount_minor / 100).toFixed(2)}`}
+                      </AppText>
+                    </View>
+                    <View style={styles.amountRow}>
+                      <AppText style={[styles.amountLabel, { color: theme.textSecondary }]}>
+                        Wallet balance
+                      </AppText>
+                      <AppText style={[styles.balanceAmount, { color: theme.textSecondary }]}>
+                        NPR{' '}
+                        {quote.wallet.balance_formatted ||
+                          `Rs. ${(quote.wallet.balance_minor / 100).toFixed(2)}`}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {insufficientBalance ? (
+                    <StatusBanner
+                      tone="error"
+                      message="Insufficient wallet balance. Top up your wallet to pay this fare."
+                      actionLabel="Top Up"
+                      onAction={() => router.push('/(tabs)/wallet' as never)}
+                    />
+                  ) : (
+                    <AppText style={[styles.securityNotice, { color: theme.textMuted }]}>
+                      Fare set by active transit rules. Authorize with your 4-digit MPIN.
+                    </AppText>
+                  )}
+                </View>
+
+                {mpinStatusError ? (
+                  <StatusBanner
+                    tone="warning"
+                    message={mpinStatusError}
+                    actionLabel="Retry"
+                    onAction={() => void confirmPayment()}
+                  />
+                ) : null}
+
+                <PrimaryButton
+                  label={
+                    insufficientBalance
+                      ? 'Insufficient Balance'
+                      : !quote.driver.verified
+                        ? 'Driver Not Verified'
+                        : mpinConfigured === null
+                          ? 'Verify Security & Pay'
+                          : mpinConfigured
+                            ? 'Pay with MPIN'
+                            : 'Set Up MPIN to Pay'
+                  }
+                  disabled={paying || insufficientBalance || !quote.driver.verified}
+                  onPress={() => void confirmPayment()}
+                />
+
+                <PrimaryButton
+                  label="Cancel"
+                  variant="ghost"
+                  disabled={paying}
+                  onPress={reset}
                 />
               </View>
-              <AppText style={[styles.successTitle, { color: theme.text }]}>Payment Confirmed</AppText>
-              <AppText style={[styles.successSubtitle, { color: theme.textSecondary }]}>Digital transit ticket issued</AppText>
-            </View>
+            ) : null}
 
-            <View style={[styles.ticketBody, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Ticket No.</AppText>
-                <AppText style={[styles.ticketValEmphasized, { color: theme.text }]}>{ticket.ticket_number}</AppText>
-              </View>
-              <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Route &amp; Bus</AppText>
-                <AppText style={[styles.ticketVal, { color: theme.text }]}>{ticket.route_name} • Bus {ticket.bus_number}</AppText>
-              </View>
-              {ticket.driver_name ? (
-                <>
-                  <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-                  <View style={styles.ticketRow}>
-                    <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Driver</AppText>
-                    <AppText style={[styles.ticketVal, { color: theme.text }]}>{ticket.driver_name}</AppText>
+            {/* Digital Ticket Confirmation */}
+            {ticket ? (
+              <View style={styles.section}>
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={styles.successHeader}>
+                    <View style={[styles.successIconCircle, { backgroundColor: theme.actionPrimary }]}>
+                      <SymbolView
+                        name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                        size={IconSizes.large}
+                        tintColor="#FFFFFF"
+                      />
+                    </View>
+                    <AppText style={[styles.successTitle, { color: theme.text }]}>
+                      Payment Confirmed
+                    </AppText>
+                    <AppText style={[styles.ticketAmountHero, { color: theme.text }]}>
+                      NPR{' '}
+                      {ticket.fare_formatted || `Rs. ${(ticket.fare_minor / 100).toFixed(2)}`}
+                    </AppText>
                   </View>
-                </>
-              ) : null}
-              <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Amount Paid</AppText>
-                <AppText style={[styles.ticketValFare, { color: '#C1121F' }]}>
-                  NPR {ticket.fare_formatted || `Rs. ${(ticket.fare_minor / 100).toFixed(2)}`}
-                </AppText>
-              </View>
-              <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Wallet Balance</AppText>
-                <AppText style={[styles.ticketValBalance, { color: theme.textSecondary }]}>
-                  NPR {ticket.balance_remaining_formatted || `Rs. ${(ticket.balance_remaining_minor / 100).toFixed(2)}`}
-                </AppText>
-              </View>
-              <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Reference</AppText>
-                <AppText style={[styles.ticketValSmall, { color: theme.textMuted }]}>{ticket.transaction_reference}</AppText>
-              </View>
-              <View style={[styles.ticketDivider, { backgroundColor: theme.border }]} />
-              <View style={styles.ticketRow}>
-                <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>Issued At</AppText>
-                <AppText style={[styles.ticketValSmall, { color: theme.textMuted }]}>
-                  {ticket.issued_at ? new Date(ticket.issued_at).toLocaleString() : 'Just now'}
-                </AppText>
-              </View>
-            </View>
 
-            <Pressable onPress={openFeedback} style={styles.primaryButton}>
-              <AppText style={styles.primaryText}>Rate Your Ride ⭐</AppText>
-            </Pressable>
+                  <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
-            <Pressable
-              onPress={() => {
-                feedbackNavigationHandledRef.current = true;
-                router.replace('/travel' as never);
-              }}
-              style={[styles.secondaryButton, { borderColor: theme.border }]}
-            >
-              <AppText style={[styles.secondaryText, { color: theme.textSecondary }]}>View Travel History</AppText>
-            </Pressable>
+                  <View style={styles.ticketRows}>
+                    <TicketRow label="Ticket No." value={ticket.ticket_number} emphasis />
+                    <TicketRow
+                      label="Route & Bus"
+                      value={`${ticket.route_name} · Bus ${ticket.bus_number}`}
+                    />
+                    {ticket.driver_name ? (
+                      <TicketRow label="Driver" value={ticket.driver_name} />
+                    ) : null}
+                    <TicketRow
+                      label="Remaining Balance"
+                      value={`NPR ${
+                        ticket.balance_remaining_formatted ||
+                        `Rs. ${(ticket.balance_remaining_minor / 100).toFixed(2)}`
+                      }`}
+                    />
+                    <TicketRow label="Reference" value={ticket.transaction_reference} />
+                    <TicketRow
+                      label="Issued At"
+                      value={
+                        ticket.issued_at ? new Date(ticket.issued_at).toLocaleString() : 'Just now'
+                      }
+                    />
+                  </View>
+                </View>
 
-            <Pressable onPress={reset} style={[styles.secondaryButton, { borderColor: theme.border }]}>
-              <AppText style={[styles.secondaryText, { color: theme.textSecondary }]}>Scan Another QR</AppText>
-            </Pressable>
-          </View>
-        )}
+                <PrimaryButton label="Rate Your Ride" onPress={openFeedback} />
 
-        {/* Error Notification Card */}
-        {error ? (
-          <View style={[styles.errorCard, { backgroundColor: theme.surfacePrimary, borderColor: 'rgba(193,18,31,0.2)' }]}>
-            <View style={styles.errorHeader}>
-              <SymbolView
-                name={{ ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' }}
-                size={18}
-                tintColor="#C1121F"
+                <PrimaryButton
+                  label="View Travel History"
+                  variant="secondary"
+                  onPress={() => {
+                    feedbackNavigationHandledRef.current = true;
+                    router.replace('/travel' as never);
+                  }}
+                />
+
+                <PrimaryButton label="Scan Another QR" variant="ghost" onPress={reset} />
+              </View>
+            ) : null}
+
+            {error && !isScannerActive ? (
+              <StatusBanner
+                tone="error"
+                title="Payment Error"
+                message={error}
+                actionLabel={quote ? 'Retry' : 'Scan Again'}
+                onAction={quote ? () => void confirmPayment() : reset}
               />
-              <AppText style={[styles.errorTitle, { color: theme.text }]}>Scan / Payment Error</AppText>
-            </View>
-            <AppText style={[styles.errorText, { color: theme.textSecondary }]}>{error}</AppText>
-            <Pressable
-              onPress={quote ? () => void confirmPayment() : reset}
-              style={styles.errorRetryButton}
-            >
-              <AppText style={styles.errorRetryText}>
-                {quote ? 'Retry Payment Safely' : 'Try Scanning Again'}
-              </AppText>
-            </Pressable>
-          </View>
-        ) : null}
-      </ScrollView>
+            ) : null}
+          </ScrollView>
+        </>
+      )}
+
+      {/* MPIN Authorization Modal */}
       <Modal
         visible={mpinModalVisible}
         transparent
@@ -591,19 +654,16 @@ export default function PassengerPayScreen() {
       >
         <KeyboardAvoidingView
           style={styles.mpinOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
             style={[
               styles.mpinSheet,
-              {
-                backgroundColor: theme.surfacePrimary,
-                maxHeight: '90%',
-              },
+              { backgroundColor: theme.surfacePrimary, maxHeight: '90%' },
             ]}
             contentContainerStyle={[
               styles.mpinSheetContent,
-              { paddingBottom: insets.bottom + Spacing.lg },
+              { paddingBottom: Math.max(insets.bottom, 20) },
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -611,18 +671,27 @@ export default function PassengerPayScreen() {
           >
             <View style={[styles.mpinHandle, { backgroundColor: theme.border }]} />
             <View style={styles.mpinHeader}>
-              <View style={[styles.mpinLockIcon, { backgroundColor: '#C1121F' }]}>
-                <SymbolView name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }} size={20} tintColor="#FFFFFF" />
-              </View>
-              <AppText style={[styles.mpinTitle, { color: theme.text }]}>Authorize Payment</AppText>
+              <AppText style={[styles.mpinTitle, { color: theme.text }]}>
+                Authorize payment
+              </AppText>
               <AppText style={[styles.mpinDescription, { color: theme.textSecondary }]}>
-                Pay NPR {((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)} from your transit wallet
+                Pay NPR {((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)} from your Gantbya Wallet
               </AppText>
             </View>
-            <AppText style={[styles.mpinLabel, { color: theme.textSecondary }]}>Enter your 4-digit MPIN</AppText>
+
+            <AppText style={[styles.mpinLabel, { color: theme.textSecondary }]}>
+              Enter your 4-digit MPIN
+            </AppText>
             <AppTextInput
               accessibilityLabel="Four-digit MPIN"
-              style={[styles.mpinInput, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary, color: theme.text }]}
+              style={[
+                styles.mpinInput,
+                {
+                  borderColor: mpinError ? theme.error : theme.border,
+                  backgroundColor: theme.surfaceSecondary,
+                  color: theme.text,
+                },
+              ]}
               value={mpinInput}
               onChangeText={(value) => {
                 setMpinInput(value.replace(/\D/g, '').slice(0, 4));
@@ -635,36 +704,41 @@ export default function PassengerPayScreen() {
               autoComplete="off"
               autoCorrect={false}
               editable={!paying}
+              placeholder="••••"
+              placeholderTextColor={theme.textMuted}
             />
-            {mpinError ? <AppText accessibilityRole="alert" style={styles.mpinError}>{mpinError}</AppText> : null}
-            <Pressable
-              accessibilityRole="button"
+
+            {mpinError ? <StatusBanner tone="error" message={mpinError} /> : null}
+
+            <PrimaryButton
+              label={`Confirm NPR ${((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)}`}
+              loading={paying}
               disabled={paying || mpinInput.length !== 4}
               onPress={() => void submitPayment()}
-              style={[styles.primaryButton, (paying || mpinInput.length !== 4) && styles.disabledButton]}
-            >
-              {paying
-                ? <ActivityIndicator color="#FFFFFF" />
-                : <AppText style={styles.primaryText}>Authorize NPR {((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)}</AppText>}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+
+            <PrimaryButton
+              label="Cancel"
+              variant="ghost"
               disabled={paying}
               onPress={() => {
                 setMpinModalVisible(false);
                 setMpinInput('');
                 setMpinError(null);
               }}
-              style={styles.secondaryButton}
+            />
+
+            <Pressable
+              onPress={() => {
+                setMpinModalVisible(false);
+                setMpinInput('');
+                router.push('/security/mpin' as never);
+              }}
+              style={styles.forgotWrap}
             >
-              <AppText style={[styles.secondaryText, { color: theme.textSecondary }]}>Cancel — no payment will be made</AppText>
-            </Pressable>
-            <Pressable onPress={() => {
-              setMpinModalVisible(false);
-              setMpinInput('');
-              router.push('/security/mpin' as never);
-            }}>
-              <AppText style={[styles.forgotMpin, { color: theme.actionPrimary }]}>Forgot MPIN?</AppText>
+              <AppText style={[styles.forgotMpin, { color: theme.actionPrimary }]}>
+                Forgot MPIN?
+              </AppText>
             </Pressable>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -673,380 +747,418 @@ export default function PassengerPayScreen() {
   );
 }
 
+function TicketRow({
+  label,
+  value,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.ticketRow}>
+      <AppText style={[styles.ticketLabel, { color: theme.textMuted }]}>{label}</AppText>
+      <AppText
+        style={[
+          styles.ticketVal,
+          {
+            color: theme.text,
+            fontFamily: emphasis ? FontFamilies.semiBold : FontFamilies.medium,
+          },
+        ]}
+        numberOfLines={2}
+      >
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-
-  /* ── Gradient Header ── */
-  header: {
+  scannerRoot: { flex: 1, backgroundColor: '#000000' },
+  cameraTopBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
     gap: 12,
   },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(253,240,213,0.12)',
+  cameraHeaderCenter: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  headerTitleWrap: { flex: 1 },
-  title: {
-    color: '#FDF0D5',
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+  cameraHeaderTitle: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 17,
+    color: '#FFFFFF',
   },
-  subtitle: {
-    color: 'rgba(253,240,213,0.6)',
+  cameraHeaderSub: {
+    fontFamily: FontFamilies.regular,
     fontSize: 12,
-    fontWeight: '400',
-    marginTop: 2,
+    color: 'rgba(255,255,255,0.72)',
   },
   torchButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(253,240,213,0.12)',
+    width: 40,
+    height: 40,
+    borderRadius: Radius.medium,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   torchButtonActive: {
-    backgroundColor: 'rgba(253,179,77,0.2)',
-  },
-  headerSpacer: { width: 38 },
-
-  /* ── Scroll Body ── */
-  scrollBody: {
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.six,
-    paddingTop: Spacing.two,
-  },
-  scannerWrapper: { marginVertical: Spacing.two },
-
-  /* ── My QR Button ── */
-  myQrButton: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: Spacing.two,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  myQrIconBox: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-  },
-  myQrCopy: { flex: 1 },
-  myQrTitle: { fontSize: 15, fontWeight: '700' },
-  myQrSubtitle: { marginTop: 2, fontSize: 12 },
-
-  /* ── Camera ── */
-  cameraBox: {
-    height: 420,
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: '#000000',
-    position: 'relative',
+    backgroundColor: 'rgba(251, 191, 36, 0.25)',
+    borderColor: '#FBBF24',
   },
   viewfinderOverlay: {
     ...StyleSheet.absoluteFill,
     flexDirection: 'column',
   },
-  maskTop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)' },
-  maskMiddleRow: { flexDirection: 'row', height: 240 },
-  maskSide: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)' },
+  maskTop: { flex: 1.1, backgroundColor: 'rgba(0,0,0,0.58)' },
+  maskMiddleRow: { flexDirection: 'row', height: 244 },
+  maskSide: { flex: 1, backgroundColor: 'rgba(0,0,0,0.58)' },
   reticleFrame: {
-    width: 240,
-    height: 240,
+    width: 244,
+    height: 244,
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
   },
   corner: {
     position: 'absolute',
-    width: 28,
-    height: 28,
-    borderColor: '#C1121F',
+    width: 26,
+    height: 26,
+    borderColor: '#169C62',
   },
-  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 8 },
-  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 8 },
-  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 8 },
-  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 8 },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3.5, borderLeftWidth: 3.5, borderTopLeftRadius: 8 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3.5, borderRightWidth: 3.5, borderTopRightRadius: 8 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3.5, borderLeftWidth: 3.5, borderBottomLeftRadius: 8 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3.5, borderRightWidth: 3.5, borderBottomRightRadius: 8 },
   loadingContainer: {
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: Radius.medium,
     alignItems: 'center',
     gap: 8,
   },
-  loadingReticleText: { color: '#FDF0D5', fontSize: 13, fontWeight: '700' },
+  loadingReticleText: {
+    color: '#FFFFFF',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
+  },
   maskBottom: {
-    flex: 1.2,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.58)',
     alignItems: 'center',
-    paddingTop: 16,
-    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingHorizontal: 24,
   },
-  cameraInstruction: { color: '#FDF0D5', fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  cameraSubInstruction: { color: 'rgba(253,240,213,0.65)', fontSize: 12, textAlign: 'center', marginTop: 4 },
-
-  /* ── Permission card ── */
-  centerCard: {
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    marginTop: 20,
-    borderWidth: 1,
+  cameraInstruction: {
+    color: 'rgba(255,255,255,0.85)',
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+    textAlign: 'center',
   },
-  permIconBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  cardTitle: { fontSize: 19, fontWeight: '800', textAlign: 'center' },
-  bodyText: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 8, marginBottom: 20 },
-
-  /* ── Quote Card ── */
-  quoteCard: {
-    borderRadius: 22,
-    padding: 20,
-    marginTop: Spacing.two,
-    borderWidth: 1,
-  },
-  quoteBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  verifiedBadge: {
-    flexDirection: 'row',
+  cameraErrorPill: {
+    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+    borderRadius: Radius.medium,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    maxWidth: 320,
   },
-  verifiedBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  refText: { fontSize: 11 },
-  quoteRouteName: { fontSize: 20, fontWeight: '800' },
-  quoteCompanyBus: { fontSize: 13, marginTop: 4 },
-  recipientCard: {
+  cameraErrorText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  cameraRetryText: {
+    color: '#FFFFFF',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
+  },
+  cameraBottomSheet: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  bottomActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  driverPhoto: { width: 48, height: 48, borderRadius: 24 },
-  driverPhotoFallback: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  bottomActionCopy: {
+    flex: 1,
+    gap: 1,
+  },
+  bottomActionTitle: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+  },
+  bottomActionSub: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
+  },
+  journeyLink: {
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 6,
   },
-  recipientCopy: { flex: 1, gap: 2 },
-  recipientLabel: { color: '#1B8A5A', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  recipientName: { fontSize: 15, fontWeight: '700' },
-  recipientDetail: { fontSize: 11, lineHeight: 15 },
-  stopRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  stopText: { fontSize: 13, fontWeight: '600' },
-  divider: { height: 1, marginVertical: 14 },
-  amountBreakdown: { gap: 10 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  amountLabel: { fontSize: 13 },
-  fareAmount: { fontSize: 22, fontWeight: '800' },
-  balanceAmount: { fontSize: 15, fontWeight: '600' },
-  warningBox: {
-    flexDirection: 'row',
+  journeyLinkText: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  scrollBody: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 16,
+  },
+  permissionContainer: {
+    gap: 16,
+  },
+  permissionCard: {
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 24,
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    marginTop: 14,
-    borderWidth: 1,
+    gap: 12,
   },
-  warningText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  securityNotice: { fontSize: 12, lineHeight: 16, marginTop: 12 },
-
-  /* ── Buttons ── */
-  primaryButton: {
-    height: 50,
-    backgroundColor: '#C1121F',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-    paddingHorizontal: 16,
-    shadowColor: '#C1121F',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  primaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  disabledButton: { opacity: 0.5, shadowOpacity: 0 },
-  addMoneyButton: {
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
-  },
-  addMoneyText: { fontSize: 14, fontWeight: '600' },
-  secondaryButton: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  secondaryText: { fontSize: 14, fontWeight: '600' },
-
-  /* ── Ticket Card ── */
-  ticketCard: {
-    borderRadius: 22,
-    padding: 22,
-    marginTop: Spacing.two,
-    borderWidth: 1,
-  },
-  successHeader: { alignItems: 'center', marginBottom: 18 },
-  successIconCircle: {
+  permIconBox: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#1B8A5A',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    shadowColor: '#1B8A5A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  successTitle: { fontSize: 18, fontWeight: '800' },
-  successSubtitle: { fontSize: 13, marginTop: 2 },
-  ticketBody: {
-    borderRadius: 16,
-    paddingHorizontal: 16,
+  permTitle: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  permBody: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  fullWidth: {
+    width: '100%',
+  },
+  section: {
+    gap: 14,
+  },
+  card: {
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    gap: 14,
+  },
+  quoteTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  refText: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  routeBlock: {
+    gap: 3,
+  },
+  quoteRouteName: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 18,
+    letterSpacing: -0.2,
+  },
+  quoteCompanyBus: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+  },
+  stopText: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  driverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  driverPhoto: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  driverPhotoFallback: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  driverLabel: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 10,
+    letterSpacing: 0.5,
+  },
+  driverName: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  amountRows: {
+    gap: 8,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  amountLabel: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 14,
+  },
+  fareAmount: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 22,
+    fontVariant: ['tabular-nums'],
+  },
+  balanceAmount: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
+  securityNotice: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  successHeader: {
+    alignItems: 'center',
+    gap: 6,
     paddingVertical: 6,
-    marginBottom: 8,
-    borderWidth: 1,
   },
-  ticketDivider: { height: 1 },
+  successIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  successTitle: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 15,
+  },
+  ticketAmountHero: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 28,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
+  },
+  ticketRows: {
+    gap: 10,
+  },
   ticketRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 11,
+    alignItems: 'flex-start',
+    gap: 12,
   },
-  ticketLabel: { fontSize: 12 },
-  ticketVal: { fontSize: 13, fontWeight: '600', maxWidth: '60%', textAlign: 'right' },
-  ticketValEmphasized: {
-    fontSize: 14,
-    fontWeight: '800',
+  ticketLabel: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+    flex: 1,
   },
-  ticketValFare: { fontSize: 16, fontWeight: '800' },
-  ticketValBalance: { fontSize: 13, fontWeight: '600' },
-  ticketValSmall: {
-    fontSize: 11,
-    maxWidth: '60%',
+  ticketVal: {
+    fontSize: 13,
     textAlign: 'right',
+    flex: 1.3,
   },
-
-  /* ── Error ── */
-  errorCard: {
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    borderWidth: 1,
-  },
-  errorHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  errorTitle: { fontSize: 14, fontWeight: '700' },
-  errorText: { fontSize: 13, lineHeight: 18 },
-  errorRetryButton: {
-    borderRadius: 10,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-    borderWidth: 1,
-  },
-  errorRetryText: { fontSize: 13, fontWeight: '700' },
-
-  /* ── MPIN Sheet ── */
   mpinOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
   mpinSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  mpinSheetContent: {
-    paddingHorizontal: 24,
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
+    paddingHorizontal: 20,
     paddingTop: 12,
   },
+  mpinSheetContent: {
+    gap: 14,
+  },
   mpinHandle: {
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginBottom: 4,
   },
-  mpinHeader: { alignItems: 'center', marginBottom: 22 },
-  mpinLockIcon: {
-    width: 52,
-    height: 52,
+  mpinHeader: {
+    gap: 4,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    marginBottom: 12,
-    shadowColor: '#C1121F',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  mpinTitle: { fontSize: 19, fontWeight: '800' },
-  mpinDescription: { fontSize: 13, marginTop: 5, textAlign: 'center' },
-  mpinLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  mpinInput: {
-    height: 54,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    textAlign: 'center',
-    fontSize: 24,
-    letterSpacing: 14,
-    fontWeight: '700',
+  mpinTitle: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 18,
   },
-  mpinError: { color: '#C1121F', fontSize: 13, marginTop: 8, textAlign: 'center' },
-  forgotMpin: {
+  mpinDescription: {
+    fontFamily: FontFamilies.regular,
     fontSize: 13,
-    fontWeight: '600',
     textAlign: 'center',
-    paddingVertical: 10,
+  },
+  mpinLabel: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  mpinInput: {
+    height: TouchTargets.input + 4,
+    borderRadius: Radius.medium,
+    borderWidth: 1,
+    textAlign: 'center',
+    fontFamily: FontFamilies.bold,
+    fontSize: 22,
+    letterSpacing: 10,
+  },
+  forgotWrap: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  forgotMpin: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
   },
 });

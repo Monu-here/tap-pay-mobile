@@ -1,13 +1,8 @@
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { SupportSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { AppBackButton } from '@/components/ui/app-back-button';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Keyboard,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -16,14 +11,19 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useKeyboardDismissOnBlur } from '@/hooks/use-keyboard-dismiss-on-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DriverColors, Monochrome, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { getSession } from '@/features/auth/session';
+import { SupportSkeleton } from '@/components/skeletons/ScreenSkeletons';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import {
   createSupportTicket,
   getSupportTicket,
@@ -31,6 +31,8 @@ import {
   replyToSupportTicket,
   type SupportTicket,
 } from '@/features/passenger/services/passengerApi';
+import { useKeyboardDismissOnBlur } from '@/hooks/use-keyboard-dismiss-on-blur';
+import { useTheme } from '@/hooks/use-theme';
 
 const CATEGORIES: { id: SupportTicket['category']; label: string }[] = [
   { id: 'payment_dispute', label: 'Payment dispute' },
@@ -45,13 +47,18 @@ function statusLabel(status: SupportTicket['status']): string {
   return status.replaceAll('_', ' ');
 }
 
+function statusTone(status: SupportTicket['status']) {
+  if (status === 'resolved' || status === 'closed') return 'success' as const;
+  if (status === 'in_progress' || status === 'open') return 'info' as const;
+  return 'neutral' as const;
+}
+
 export default function SupportScreen() {
   const insets = useSafeAreaInsets();
   useKeyboardDismissOnBlur();
   const theme = useTheme();
-  const isDriver = getSession().user?.type === 'driver';
-  const colors = theme.isDark ? theme.tokens : isDriver ? DriverColors : Monochrome;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selected, setSelected] = useState<SupportTicket | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,7 +118,7 @@ export default function SupportScreen() {
       return;
     }
     if (category === 'payment_dispute' && transactionReference.trim().length !== 26) {
-      setFormError('Enter the 26-character Tap & Pay transaction reference for the payment.');
+      setFormError('Enter the 26-character Gantbya Pay transaction reference for the payment.');
       return;
     }
 
@@ -121,7 +128,9 @@ export default function SupportScreen() {
         category,
         subject: subject.trim(),
         message: message.trim(),
-        ...(category === 'payment_dispute' ? { transaction_reference: transactionReference.trim() } : {}),
+        ...(category === 'payment_dispute'
+          ? { transaction_reference: transactionReference.trim() }
+          : {}),
       });
       if (!result.ok || !result.data) {
         setFormError(result.message || 'Could not submit your request.');
@@ -187,29 +196,30 @@ export default function SupportScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <LinearGradient
-        colors={isDriver ? ['#003049', '#001824'] : [colors.surfacePrimary, colors.surfacePrimary]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        {selected ? (
-          <AppBackButton
-            accessibilityLabel="Back to support requests"
-            onPress={() => setSelected(null)}
-          />
-        ) : (
-          <AppBackButton fallbackHref="/(tabs)/home" />
-        )}
-        <AppText style={styles.headerTitle}>{selected ? 'Support request' : 'Help & support'}</AppText>
-        {!selected ? (
-          <Pressable accessibilityRole="button" onPress={() => { setFormError(null); setCreateVisible(true); }} style={styles.newButton}>
-            <AppText style={styles.newButtonText}>New</AppText>
-          </Pressable>
-        ) : <View style={styles.headerRightPlaceholder} />}
-      </LinearGradient>
+
+      <AppScreenHeader
+        title={selected ? 'Support request' : 'Help & support'}
+        backButton={{
+          onPress: selected ? () => setSelected(null) : undefined,
+          fallbackHref: '/(tabs)/home',
+        }}
+        rightAction={
+          !selected ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setFormError(null);
+                setCreateVisible(true);
+              }}
+              style={styles.newButton}
+            >
+              <AppText style={styles.newButtonText}>New</AppText>
+            </Pressable>
+          ) : null
+        }
+      />
 
       {selected ? (
         <ScrollView
@@ -219,35 +229,64 @@ export default function SupportScreen() {
           automaticallyAdjustKeyboardInsets
         >
           <View style={styles.ticketHeaderCard}>
-            <AppText style={styles.ticketSubject}>{selected.subject}</AppText>
-            <AppText style={styles.ticketMeta}>#{selected.reference} · {statusLabel(selected.status)}</AppText>
-            <AppText style={styles.ticketMeta}>{CATEGORIES.find((item) => item.id === selected.category)?.label ?? selected.category}</AppText>
-            {selected.transaction_reference ? <AppText style={styles.ticketMeta}>Payment reference: {selected.transaction_reference}</AppText> : null}
-          </View>
-          {(selected.messages ?? []).map((item) => (
-            <View key={item.id} style={[styles.messageCard, item.is_staff && styles.staffMessage]}>
-              <AppText style={styles.messageAuthor}>{item.is_staff ? 'Tap & Pay Support' : 'You'}</AppText>
-              <AppText style={styles.messageBody}>{item.body}</AppText>
-              <AppText style={styles.ticketMeta}>{item.created_at ? new Date(item.created_at).toLocaleString() : 'Time unavailable'}</AppText>
+            <View style={styles.ticketHeaderTop}>
+              <AppText style={styles.ticketSubject}>{selected.subject}</AppText>
+              <StatusBadge label={statusLabel(selected.status)} tone={statusTone(selected.status)} />
             </View>
-          ))}
+            <AppText style={styles.ticketMeta}>
+              #{selected.reference} ·{' '}
+              {CATEGORIES.find((item) => item.id === selected.category)?.label ?? selected.category}
+            </AppText>
+            {selected.transaction_reference ? (
+              <AppText style={styles.ticketMeta}>
+                Payment reference: {selected.transaction_reference}
+              </AppText>
+            ) : null}
+          </View>
+
+          <View style={styles.messagesList}>
+            {(selected.messages ?? []).map((item) => (
+              <View
+                key={item.id}
+                style={[styles.messageCard, item.is_staff && styles.staffMessage]}
+              >
+                <View style={styles.messageHeaderRow}>
+                  <AppText style={[styles.messageAuthor, item.is_staff && styles.staffAuthor]}>
+                    {item.is_staff ? 'Gantbya Pay Support' : 'You'}
+                  </AppText>
+                  <AppText style={styles.ticketMeta}>
+                    {item.created_at ? new Date(item.created_at).toLocaleString() : 'Time unavailable'}
+                  </AppText>
+                </View>
+                <AppText style={styles.messageBody}>{item.body}</AppText>
+              </View>
+            ))}
+          </View>
+
           {selected.status === 'closed' ? (
-            <AppText style={styles.helperText}>This request is closed. Create a new request if you need more help.</AppText>
+            <StatusBanner
+              tone="neutral"
+              message="This request is closed. Create a new request if you need more help."
+            />
           ) : (
             <View style={styles.replyBox}>
               <AppTextInput
                 accessibilityLabel="Support reply"
-                style={styles.input}
+                style={[styles.input, styles.replyInput]}
                 value={reply}
                 onChangeText={setReply}
-                placeholder="Write a reply"
-                placeholderTextColor={colors.textMuted}
+                placeholder="Write a reply…"
+                placeholderTextColor={theme.tokens.textMuted}
                 multiline
                 maxLength={2000}
+                textAlignVertical="top"
               />
-              <Pressable accessibilityRole="button" disabled={replying || !reply.trim()} onPress={() => void submitReply()} style={[styles.submitButton, (replying || !reply.trim()) && styles.disabledButton]}>
-                {replying ? <ActivityIndicator color={Monochrome.actionPrimaryText} /> : <AppText style={styles.submitText}>Send reply</AppText>}
-              </Pressable>
+              <PrimaryButton
+                title="Send reply"
+                onPress={() => void submitReply()}
+                loading={replying}
+                disabled={replying || !reply.trim()}
+              />
             </View>
           )}
         </ScrollView>
@@ -257,101 +296,168 @@ export default function SupportScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           automaticallyAdjustKeyboardInsets
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadTickets(true)} tintColor={colors.actionPrimary} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void loadTickets(true)}
+              tintColor={theme.tokens.actionPrimary}
+            />
+          }
         >
-          {isDriver ? (
-            <LinearGradient
-              colors={['#003049', '#001824']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.driverIntro}
-            >
-              <View style={styles.driverIntroIcon}>
-                <SymbolView
-                  name={{ ios: 'bubble.left.and.bubble.right.fill', android: 'support_agent', web: 'support_agent' }}
-                  size={23}
-                  tintColor="#FDF0D5"
-                />
-              </View>
-              <View style={styles.driverIntroCopy}>
-                <AppText style={styles.driverIntroTitle}>How can we help?</AppText>
-                <AppText style={styles.driverIntroText}>
-                  Track payment disputes and other questions directly with Tap &amp; Pay Support.
-                </AppText>
-              </View>
-            </LinearGradient>
-          ) : (
-            <AppText style={styles.intro}>Track payment disputes and other questions directly with Tap & Pay Support.</AppText>
-          )}
+          <AppText style={styles.intro}>
+            Report payment disputes, transit card issues, or account questions directly to Gantbya Pay Support.
+          </AppText>
+
           {loading && !refreshing ? <SupportSkeleton /> : null}
           {loadError ? (
-            <View style={styles.errorCard}>
-              <AppText style={styles.errorText}>{loadError}</AppText>
-              <Pressable onPress={() => void loadTickets(true)}><AppText style={styles.retryText}>Retry</AppText></Pressable>
-            </View>
+            <StatusBanner
+              tone="error"
+              message={loadError}
+              actionLabel="Retry"
+              onAction={() => void loadTickets(true)}
+            />
           ) : null}
+
           {!loading && !loadError && tickets.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <AppText style={styles.emptyTitle}>No support requests yet</AppText>
-              <AppText style={styles.helperText}>Your requests and staff replies will appear here.</AppText>
+            <EmptyState
+              icon={{ ios: 'bubble.left.and.bubble.right', android: 'support_agent', web: 'support_agent' }}
+              title="No support requests yet"
+              description="Tap New above whenever you need help from our support team."
+              actionLabel="Create request"
+              onAction={() => {
+                setFormError(null);
+                setCreateVisible(true);
+              }}
+            />
+          ) : null}
+
+          {tickets.length > 0 ? (
+            <View style={styles.groupedSurface}>
+              {tickets.map((ticket, index) => (
+                <Pressable
+                  key={ticket.reference}
+                  accessibilityRole="button"
+                  onPress={() => void openTicket(ticket)}
+                  style={[styles.ticketRow, index > 0 && styles.rowDivider]}
+                >
+                  <View style={styles.ticketRowMain}>
+                    <AppText style={styles.ticketSubject}>{ticket.subject}</AppText>
+                    <AppText style={styles.ticketMeta}>
+                      {CATEGORIES.find((item) => item.id === ticket.category)?.label ?? ticket.category}{' '}
+                      · #{ticket.reference}
+                    </AppText>
+                    {ticket.transaction_reference ? (
+                      <AppText style={styles.ticketMeta}>Payment {ticket.transaction_reference}</AppText>
+                    ) : null}
+                  </View>
+                  <StatusBadge label={statusLabel(ticket.status)} tone={statusTone(ticket.status)} />
+                </Pressable>
+              ))}
             </View>
           ) : null}
-          {tickets.map((ticket) => (
-            <Pressable key={ticket.reference} accessibilityRole="button" onPress={() => void openTicket(ticket)} style={styles.ticketRow}>
-              <View style={styles.ticketRowMain}>
-                <AppText style={styles.ticketSubject}>{ticket.subject}</AppText>
-                <AppText style={styles.ticketMeta}>{CATEGORIES.find((item) => item.id === ticket.category)?.label ?? ticket.category} · #{ticket.reference}</AppText>
-                {ticket.transaction_reference ? <AppText style={styles.ticketMeta}>Payment {ticket.transaction_reference}</AppText> : null}
-              </View>
-              <View style={styles.statusPill}><AppText style={styles.statusText}>{statusLabel(ticket.status)}</AppText></View>
-            </Pressable>
-          ))}
         </ScrollView>
       )}
 
       <Modal visible={createVisible} transparent animationType="slide" onRequestClose={closeCreate}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalOverlayContent}>
             <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} />
-            <View style={[styles.modalCard, { paddingBottom: insets.bottom + Spacing.md }]}>
-            <View style={styles.modalHeader}>
-              <View>
-                <AppText style={styles.modalTitle}>New support request</AppText>
-                <AppText style={styles.helperText}>Our team can review the request and reply here.</AppText>
+            <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, Spacing.four) }]}>
+              <View style={styles.modalHandle} />
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderText}>
+                  <AppText style={styles.modalTitle}>New support request</AppText>
+                  <AppText style={styles.helperText}>
+                    Our team reviews requests and responds directly in this thread.
+                  </AppText>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close support form"
+                  onPress={closeCreate}
+                  hitSlop={8}
+                >
+                  <SymbolView
+                    name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                    size={20}
+                    tintColor={theme.tokens.textSecondary}
+                  />
+                </Pressable>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close support form" onPress={closeCreate} style={styles.iconButton}>
-                <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={18} tintColor={colors.textPrimary} />
-              </Pressable>
-            </View>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-              automaticallyAdjustKeyboardInsets
-              contentContainerStyle={styles.formContent}
-            >
-              <AppText style={styles.fieldLabel}>Issue category</AppText>
-              <View style={styles.categoryWrap}>
-                {CATEGORIES.map((item) => (
-                  <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: category === item.id }} onPress={() => setCategory(item.id)} style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}>
-                    <AppText style={[styles.categoryText, category === item.id && styles.categoryTextSelected]}>{item.label}</AppText>
-                  </Pressable>
-                ))}
-              </View>
-              {category === 'payment_dispute' ? (
-                <>
-                  <AppText style={styles.fieldLabel}>Tap & Pay transaction reference</AppText>
-                  <AppTextInput accessibilityLabel="Transaction reference" style={styles.input} value={transactionReference} onChangeText={setTransactionReference} placeholder="26-character wallet reference" placeholderTextColor={colors.textMuted} autoCapitalize="characters" maxLength={26} />
-                </>
-              ) : null}
-              <AppText style={styles.fieldLabel}>Subject</AppText>
-              <AppTextInput accessibilityLabel="Support request subject" style={styles.input} value={subject} onChangeText={setSubject} placeholder="Briefly describe the issue" placeholderTextColor={colors.textMuted} maxLength={120} />
-              <AppText style={styles.fieldLabel}>Details</AppText>
-              <AppTextInput accessibilityLabel="Support request details" style={[styles.input, styles.messageInput]} value={message} onChangeText={setMessage} placeholder="Include dates and relevant details. Do not include passwords or OTPs." placeholderTextColor={colors.textMuted} multiline maxLength={2000} textAlignVertical="top" />
-              {formError ? <AppText accessibilityRole="alert" style={styles.errorText}>{formError}</AppText> : null}
-              <Pressable accessibilityRole="button" disabled={submitting} onPress={() => void submitTicket()} style={[styles.submitButton, submitting && styles.disabledButton]}>
-                {submitting ? <ActivityIndicator color={Monochrome.actionPrimaryText} /> : <AppText style={styles.submitText}>Submit request</AppText>}
-              </Pressable>
-            </ScrollView>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                automaticallyAdjustKeyboardInsets
+                contentContainerStyle={styles.formContent}
+              >
+                <AppText style={styles.fieldLabel}>Issue category</AppText>
+                <View style={styles.categoryWrap}>
+                  {CATEGORIES.map((item) => (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: category === item.id }}
+                      onPress={() => setCategory(item.id)}
+                      style={[styles.categoryChip, category === item.id && styles.categoryChipSelected]}
+                    >
+                      <AppText
+                        style={[
+                          styles.categoryText,
+                          category === item.id && styles.categoryTextSelected,
+                        ]}
+                      >
+                        {item.label}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
+                {category === 'payment_dispute' ? (
+                  <>
+                    <AppText style={styles.fieldLabel}>Gantbya Pay transaction reference</AppText>
+                    <AppTextInput
+                      accessibilityLabel="Transaction reference"
+                      style={styles.input}
+                      value={transactionReference}
+                      onChangeText={setTransactionReference}
+                      placeholder="26-character wallet reference"
+                      placeholderTextColor={theme.tokens.textMuted}
+                      autoCapitalize="characters"
+                      maxLength={26}
+                    />
+                  </>
+                ) : null}
+                <AppText style={styles.fieldLabel}>Subject</AppText>
+                <AppTextInput
+                  accessibilityLabel="Support request subject"
+                  style={styles.input}
+                  value={subject}
+                  onChangeText={setSubject}
+                  placeholder="Briefly describe the issue"
+                  placeholderTextColor={theme.tokens.textMuted}
+                  maxLength={120}
+                />
+                <AppText style={styles.fieldLabel}>Details</AppText>
+                <AppTextInput
+                  accessibilityLabel="Support request details"
+                  style={[styles.input, styles.messageInput]}
+                  value={message}
+                  onChangeText={setMessage}
+                  placeholder="Include dates and relevant details. Do not include passwords or OTPs."
+                  placeholderTextColor={theme.tokens.textMuted}
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                />
+                {formError ? <StatusBanner tone="error" message={formError} /> : null}
+                <PrimaryButton
+                  title="Submit request"
+                  onPress={() => void submitTicket()}
+                  loading={submitting}
+                />
+              </ScrollView>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -360,70 +466,198 @@ export default function SupportScreen() {
   );
 }
 
-type SupportColors = {
-  background: string;
-  surfacePrimary: string;
-  surfaceSecondary: string;
-  surfaceElevated: string;
-  border: string;
-  textPrimary: string;
-  textSecondary: string;
-  textMuted: string;
-  actionPrimary: string;
-  actionPrimaryText: string;
-};
-
-function createStyles(colors: SupportColors) {
-return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
-  iconButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border },
-  headerTitle: { color: colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  headerRightPlaceholder: { width: 54 },
-  newButton: { minWidth: 54, paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', borderRadius: 10, backgroundColor: colors.actionPrimary },
-  newButtonText: { color: colors.actionPrimaryText, fontWeight: '700' },
-  content: { padding: Spacing.lg, gap: Spacing.md },
-  intro: { color: colors.textSecondary, fontSize: 14, lineHeight: 21, marginBottom: Spacing.sm },
-  driverIntro: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
-  driverIntroIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: 'rgba(253,240,213,0.12)' },
-  driverIntroCopy: { flex: 1, gap: Spacing.one },
-  driverIntroTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '800' },
-  driverIntroText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  loading: { padding: Spacing.xl },
-  ticketRow: { padding: Spacing.md, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.surfaceSecondary },
-  ticketRowMain: { flex: 1, gap: 5 },
-  ticketSubject: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  ticketMeta: { color: colors.textMuted, fontSize: 12 },
-  statusPill: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surfaceElevated },
-  statusText: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
-  emptyCard: { padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-  emptyTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  helperText: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
-  errorCard: { padding: Spacing.md, gap: Spacing.sm, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-  errorText: { color: colors.textPrimary, fontSize: 13 },
-  retryText: { color: colors.textPrimary, fontWeight: '700' },
-  ticketHeaderCard: { padding: Spacing.md, gap: Spacing.sm, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-  messageCard: { padding: Spacing.md, gap: Spacing.sm, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-  staffMessage: { backgroundColor: colors.surfaceElevated },
-  messageAuthor: { color: colors.textPrimary, fontWeight: '700', fontSize: 13 },
-  messageBody: { color: colors.textSecondary, fontSize: 14, lineHeight: 21 },
-  replyBox: { gap: Spacing.sm, paddingTop: Spacing.sm },
-  input: { minHeight: 48, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfacePrimary, color: colors.textPrimary, fontSize: 14 },
-  messageInput: { minHeight: 110 },
-  submitButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.actionPrimary, paddingHorizontal: Spacing.md },
-  disabledButton: { opacity: 0.55 },
-  submitText: { color: colors.actionPrimaryText, fontWeight: '700', fontSize: 14 },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.65)' },
-  modalOverlayContent: { flex: 1, justifyContent: 'flex-end' },
-  modalCard: { maxHeight: '92%', paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.md, paddingBottom: Spacing.md },
-  modalTitle: { color: colors.textPrimary, fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  formContent: { gap: Spacing.sm, paddingBottom: Spacing.lg },
-  fieldLabel: { color: colors.textSecondary, fontWeight: '700', fontSize: 13, marginTop: Spacing.sm },
-  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  categoryChip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-  categoryChipSelected: { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary },
-  categoryText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  categoryTextSelected: { color: colors.actionPrimaryText },
-});
+function createStyles(theme: ReturnType<typeof useTheme>) {
+  const { tokens } = theme;
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: tokens.background },
+    newButton: {
+      paddingVertical: 6,
+      paddingHorizontal: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: Radius.pill,
+      backgroundColor: tokens.actionPrimary,
+    },
+    newButtonText: {
+      color: tokens.actionPrimaryText,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    content: { padding: Spacing.four, gap: Spacing.four },
+    intro: {
+      color: tokens.textSecondary,
+      fontSize: 14,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 20,
+    },
+    groupedSurface: {
+      backgroundColor: tokens.surfacePrimary,
+      borderRadius: Radius.large,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      overflow: 'hidden',
+    },
+    ticketRow: {
+      paddingHorizontal: Spacing.four,
+      paddingVertical: Spacing.three + 2,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Spacing.three,
+    },
+    rowDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.border,
+    },
+    ticketRowMain: { flex: 1, gap: 3 },
+    ticketSubject: {
+      color: tokens.textPrimary,
+      fontSize: 15,
+      fontFamily: FontFamilies.semiBold,
+      flexShrink: 1,
+    },
+    ticketMeta: {
+      color: tokens.textMuted,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+    },
+    helperText: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 18,
+    },
+    ticketHeaderCard: {
+      padding: Spacing.four,
+      gap: Spacing.one + 2,
+      borderRadius: Radius.large,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfacePrimary,
+    },
+    ticketHeaderTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: Spacing.two,
+    },
+    messagesList: {
+      gap: Spacing.three,
+    },
+    messageCard: {
+      padding: Spacing.three + 2,
+      gap: Spacing.one + 2,
+      borderRadius: Radius.medium,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfacePrimary,
+    },
+    staffMessage: {
+      backgroundColor: tokens.brandTint,
+      borderColor: tokens.actionPrimary,
+    },
+    messageHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    messageAuthor: {
+      color: tokens.textPrimary,
+      fontFamily: FontFamilies.semiBold,
+      fontSize: 12,
+    },
+    staffAuthor: {
+      color: tokens.actionPrimary,
+    },
+    messageBody: {
+      color: tokens.textPrimary,
+      fontSize: 14,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 20,
+    },
+    replyBox: { gap: Spacing.three, paddingTop: Spacing.one },
+    input: {
+      minHeight: 46,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+      color: tokens.textPrimary,
+      fontSize: 14,
+      fontFamily: FontFamilies.regular,
+    },
+    replyInput: {
+      minHeight: 86,
+      backgroundColor: tokens.surfacePrimary,
+    },
+    messageInput: { minHeight: 112 },
+    modalOverlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    },
+    modalOverlayContent: { flex: 1, justifyContent: 'flex-end' },
+    modalCard: {
+      maxHeight: '90%',
+      paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.three,
+      borderTopLeftRadius: Radius.sheet,
+      borderTopRightRadius: Radius.sheet,
+      backgroundColor: tokens.surfacePrimary,
+    },
+    modalHandle: {
+      alignSelf: 'center',
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tokens.border,
+      marginBottom: Spacing.three,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: Spacing.three,
+      paddingBottom: Spacing.three,
+    },
+    modalHeaderText: { flex: 1, gap: 2 },
+    modalTitle: {
+      color: tokens.textPrimary,
+      fontSize: 18,
+      fontFamily: FontFamilies.bold,
+    },
+    formContent: { gap: Spacing.three, paddingBottom: Spacing.lg },
+    fieldLabel: {
+      color: tokens.textPrimary,
+      fontFamily: FontFamilies.semiBold,
+      fontSize: 13,
+      marginTop: Spacing.one,
+    },
+    categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+    categoryChip: {
+      minHeight: 36,
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+      borderRadius: Radius.pill,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+    },
+    categoryChipSelected: {
+      backgroundColor: tokens.actionPrimary,
+      borderColor: tokens.actionPrimary,
+    },
+    categoryText: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.medium,
+    },
+    categoryTextSelected: {
+      color: tokens.actionPrimaryText,
+      fontFamily: FontFamilies.semiBold,
+    },
+  });
 }
