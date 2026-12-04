@@ -1183,7 +1183,7 @@ export default function DriverConsoleScreen() {
           <View style={styles.bottomQrPill}>
             <SymbolView
               name={{ ios: 'qrcode', android: 'qr_code', web: 'qr_code' }}
-              size={19}
+              size={22}
               tintColor={theme.tokens.actionPrimaryText}
             />
           </View>
@@ -1927,6 +1927,7 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       backgroundColor: tokens.surfacePrimary,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: tokens.border,
+      overflow: 'visible',
       paddingTop: 8,
       paddingHorizontal: 6,
     },
@@ -1934,16 +1935,25 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      overflow: 'visible',
       gap: 3,
       paddingVertical: 2,
     },
     bottomQrPill: {
-      width: 44,
-      height: 28,
-      borderRadius: 14,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      marginTop: -24,
+      borderWidth: 3.5,
+      borderColor: tokens.surfacePrimary,
       backgroundColor: tokens.actionPrimary,
       alignItems: 'center',
       justifyContent: 'center',
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.14,
+      shadowRadius: 6,
+      elevation: 4,
     },
     bottomTabText: {
       fontSize: 11,

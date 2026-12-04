@@ -19,7 +19,6 @@ import * as Location from 'expo-location';
 import { AppText, AppTextInput } from '@/components/typography/app-text';
 import { DashboardSkeleton } from '@/components/skeletons/ScreenSkeletons';
 import { EmptyState } from '@/components/ui/empty-state';
-import { PrimaryButton } from '@/components/ui/primary-button';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { IconSizes, Radius } from '@/constants/theme';
@@ -211,6 +210,14 @@ export default function HomeScreen() {
     return 'Good evening';
   };
 
+  const primaryCard = dashboard?.primary_card ?? null;
+  const cardNumberText = primaryCard
+    ? primaryCard.masked_code ||
+      (primaryCard.last_four
+        ? `•••• •••• ${primaryCard.last_four}`
+        : primaryCard.card_uid || primaryCard.uid || 'Transit Card Linked')
+    : 'Link an NFC transit card';
+
   const quickActions: QuickActionItem[] = [
     {
       label: 'My QR',
@@ -400,67 +407,113 @@ export default function HomeScreen() {
               </Pressable>
             ) : null}
 
-            {/* Wallet Balance & Primary Transit Actions */}
+            {/* Gantbya Pay Transit & Wallet Card */}
             <View
               style={[
-                styles.walletPanel,
-                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                styles.transitCard,
+                { backgroundColor: theme.isDark ? '#0B462E' : '#0B5E3C' },
               ]}
             >
-              <View style={styles.walletTopRow}>
-                <AppText style={[styles.walletLabel, { color: theme.textSecondary }]}>
-                  Gantbya Wallet Balance
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.cardBrandGroup}>
+                  <AppText style={styles.cardBrandTitle}>GANTBYA PAY</AppText>
+                  <AppText style={styles.cardSubtitle} numberOfLines={1}>
+                    {primaryCard?.label || 'Wallet & Transit Card'}
+                  </AppText>
+                </View>
+
+                <View style={styles.cardHeaderRight}>
+                  {primaryCard ? (
+                    <View style={styles.cardStatusPill}>
+                      <View
+                        style={[
+                          styles.cardStatusDot,
+                          {
+                            backgroundColor:
+                              primaryCard.status === 'active' ? '#4ADE80' : '#CBD5E1',
+                          },
+                        ]}
+                      />
+                      <AppText style={styles.cardStatusText}>
+                        {(primaryCard.status_label || primaryCard.status || 'Active').toUpperCase()}
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <View style={styles.cardChip}>
+                    <View style={styles.cardChipLineH} />
+                    <View style={styles.cardChipLineV} />
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.cardBalanceBlock}>
+                <View style={styles.walletTopRow}>
+                  <AppText style={styles.cardBalanceLabel}>Available Balance</AppText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
+                    onPress={() => setBalanceVisible((prev) => !prev)}
+                    hitSlop={10}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: balanceVisible ? 'eye' : 'eye.slash',
+                        android: balanceVisible ? 'visibility' : 'visibility_off',
+                        web: balanceVisible ? 'visibility' : 'visibility_off',
+                      }}
+                      size={IconSizes.small}
+                      tintColor="rgba(255,255,255,0.82)"
+                    />
+                  </Pressable>
+                </View>
+
+                <AppText style={styles.cardBalanceAmount} numberOfLines={1}>
+                  {balanceVisible
+                    ? formatNpr(dashboard?.wallet.balance_formatted, dashboard?.wallet.balance_minor)
+                    : 'NPR ••••••'}
                 </AppText>
+              </View>
+
+              <View style={styles.cardFooterRow}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
-                  onPress={() => setBalanceVisible((prev) => !prev)}
-                  hitSlop={10}
+                  accessibilityLabel="Manage transit card"
+                  onPress={() => router.push('/(tabs)/cards' as any)}
+                  style={({ pressed }) => [styles.cardNumberBtn, pressed && styles.pressed]}
+                  hitSlop={6}
                 >
                   <SymbolView
                     name={{
-                      ios: balanceVisible ? 'eye' : 'eye.slash',
-                      android: balanceVisible ? 'visibility' : 'visibility_off',
-                      web: balanceVisible ? 'visibility' : 'visibility_off',
+                      ios: primaryCard ? 'wave.3.right' : 'creditcard',
+                      android: primaryCard ? 'nfc' : 'credit_card',
+                      web: primaryCard ? 'nfc' : 'credit_card',
                     }}
                     size={IconSizes.small}
-                    tintColor={theme.textMuted}
+                    tintColor="rgba(255,255,255,0.88)"
+                  />
+                  <AppText style={styles.cardNumberText} numberOfLines={1}>
+                    {cardNumberText}
+                  </AppText>
+                  <SymbolView
+                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                    size={12}
+                    tintColor="rgba(255,255,255,0.72)"
                   />
                 </Pressable>
-              </View>
 
-              <AppText style={[styles.walletBalance, { color: theme.text }]} numberOfLines={1}>
-                {balanceVisible
-                  ? formatNpr(dashboard?.wallet.balance_formatted, dashboard?.wallet.balance_minor)
-                  : 'NPR ••••••'}
-              </AppText>
-
-              <View style={styles.walletActions}>
-                <PrimaryButton
-                  label="Scan & Pay"
-                  onPress={() => router.push('/passenger/pay' as any)}
-                  leadingIcon={
-                    <SymbolView
-                      name={{ ios: 'qrcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' }}
-                      size={IconSizes.small}
-                      tintColor="#FFFFFF"
-                    />
-                  }
-                  style={styles.scanPrimaryBtn}
-                />
-                <PrimaryButton
-                  label="Top Up"
-                  variant="secondary"
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Top up wallet"
                   onPress={() => setAddMoneyVisible(true)}
-                  leadingIcon={
-                    <SymbolView
-                      name={{ ios: 'plus', android: 'add', web: 'add' }}
-                      size={IconSizes.small}
-                      tintColor={theme.text}
-                    />
-                  }
-                  style={styles.topUpSecondaryBtn}
-                />
+                  style={({ pressed }) => [styles.cardTopUpBtn, pressed && styles.pressed]}
+                >
+                  <SymbolView
+                    name={{ ios: 'plus', android: 'add', web: 'add' }}
+                    size={14}
+                    tintColor="#0B5E3C"
+                  />
+                  <AppText style={styles.cardTopUpText}>Top Up</AppText>
+                </Pressable>
               </View>
             </View>
 
@@ -778,42 +831,141 @@ const styles = StyleSheet.create({
     fontFamily: FontFamilies.semiBold,
     fontSize: 14,
   },
-  walletPanel: {
+  transitCard: {
     borderRadius: Radius.large,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: 18,
+    gap: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  cardBrandGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  cardBrandTitle: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: 'rgba(255,255,255,0.78)',
+  },
+  cardSubtitle: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  cardHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
+  },
+  cardStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  cardStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  cardStatusText: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: '#FFFFFF',
+  },
+  cardChip: {
+    width: 32,
+    height: 22,
+    borderRadius: 5,
+    backgroundColor: '#D1D5DB',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  cardChipLineH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 10,
+    height: 1,
+    backgroundColor: 'rgba(15,23,42,0.28)',
+  },
+  cardChipLineV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 11,
+    width: 1,
+    backgroundColor: 'rgba(15,23,42,0.28)',
+  },
+  cardBalanceBlock: {
+    gap: 4,
   },
   walletTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  walletLabel: {
+  cardBalanceLabel: {
     fontFamily: FontFamilies.medium,
-    fontSize: 13,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.78)',
   },
-  walletBalance: {
+  cardBalanceAmount: {
     fontFamily: FontFamilies.bold,
     fontSize: 28,
     lineHeight: 34,
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
+    color: '#FFFFFF',
   },
-  walletActions: {
+  cardFooterRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
-    marginTop: 6,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.18)',
   },
-  scanPrimaryBtn: {
-    flex: 1.3,
-    minHeight: 44,
-    paddingVertical: 11,
-  },
-  topUpSecondaryBtn: {
+  cardNumberBtn: {
     flex: 1,
-    minHeight: 44,
-    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minWidth: 0,
+  },
+  cardNumberText: {
+    flexShrink: 1,
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    fontVariant: ['tabular-nums'],
+    color: 'rgba(255,255,255,0.92)',
+  },
+  cardTopUpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+  },
+  cardTopUpText: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 12,
+    color: '#0B5E3C',
   },
   quickActionsRow: {
     flexDirection: 'row',
