@@ -1,15 +1,8 @@
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
-import { Palette, Spacing } from '@/constants/theme';
-import { getSession } from '@/features/auth/session';
-import { changeMpin, getMpinStatus, resetMpin, setMpin } from '@/features/passenger/services/passengerApi';
-import { useTheme } from '@/hooks/use-theme';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -17,17 +10,29 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { getSession } from '@/features/auth/session';
+import { changeMpin, getMpinStatus, resetMpin, setMpin } from '@/features/passenger/services/passengerApi';
 import { useKeyboardDismissOnBlur } from '@/hooks/use-keyboard-dismiss-on-blur';
+import { useTheme } from '@/hooks/use-theme';
 
 type RecoveryMode = 'change' | 'reset';
 
 export default function MpinSettingsScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme.tokens), [theme.tokens]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   useKeyboardDismissOnBlur();
+
   const role = getSession().user?.type;
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>('change');
@@ -116,27 +121,26 @@ export default function MpinSettingsScreen() {
 
   const title = configured
     ? recoveryMode === 'reset' ? 'Reset MPIN' : 'Change MPIN'
-    : 'Set Up MPIN';
+    : 'Set up MPIN';
 
   if (role !== 'passenger' && role !== 'driver') {
     return (
-      <View style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
-        <AppText style={styles.title}>MPIN is unavailable for this account</AppText>
+      <View style={styles.container}>
+        <AppScreenHeader title="Security & MPIN" backButton={{ fallbackHref: '/(tabs)/home' }} />
+        <View style={styles.centered}>
+          <AppText style={styles.title}>MPIN is unavailable for this account</AppText>
+        </View>
       </View>
     );
   }
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top }]}
+      style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <View style={styles.header}>
-        <AppBackButton />
-        <AppText style={styles.headerTitle}>Security &amp; MPIN</AppText>
-        <View style={styles.headerSpacer} />
-      </View>
+      <AppScreenHeader title="Security & MPIN" backButton={{ fallbackHref: '/(tabs)/home' }} />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <ScrollView
@@ -145,88 +149,108 @@ export default function MpinSettingsScreen() {
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           automaticallyAdjustKeyboardInsets
         >
-        <View style={styles.hero}>
-          <View style={styles.shield}>
-            <SymbolView name={{ ios: 'lock.shield.fill', android: 'security', web: 'security' }} size={27} tintColor={theme.text} />
+          <View style={styles.introBlock}>
+            <AppText style={styles.title}>{loading ? 'Checking security…' : title}</AppText>
+            <AppText style={styles.description}>
+              Your 4-digit MPIN protects QR fare payments and wallet transfers on this device.
+            </AppText>
           </View>
-          <AppText style={styles.title}>{loading ? 'Checking your security…' : title}</AppText>
-          <AppText style={styles.description}>
-            Your four-digit MPIN authorizes payments from your wallet. It is stored as a secure hash on Tap &amp; Pay servers and is never saved on this device.
-          </AppText>
-        </View>
 
-        {loading ? (
-          <ActivityIndicator size="large" color={theme.text} style={styles.loader} />
-        ) : (
-          <>
-            <View style={styles.formCard}>
-              {configured && recoveryMode === 'change' ? (
-                <PinField label="Current MPIN" value={currentMpin} onChangeText={setCurrentMpin} styles={styles} colors={theme.tokens} />
-              ) : null}
-
-              {configured && recoveryMode === 'reset' ? (
-                <View style={styles.field}>
-                  <AppText style={styles.label}>Account password</AppText>
-                  <AppTextInput
-                    accessibilityLabel="Current account password"
-                    style={styles.input}
-                    value={currentPassword}
-                    onChangeText={setCurrentPassword}
-                    placeholder="Verify your account password"
-                    placeholderTextColor={theme.textMuted}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoComplete="current-password"
-                    textContentType="password"
+          {loading ? (
+            <ActivityIndicator size="large" color={theme.tokens.actionPrimary} style={styles.loader} />
+          ) : (
+            <>
+              <View style={styles.formCard}>
+                {configured && recoveryMode === 'change' ? (
+                  <PinField
+                    label="Current MPIN"
+                    value={currentMpin}
+                    onChangeText={setCurrentMpin}
+                    styles={styles}
+                    tokens={theme.tokens}
                   />
-                  <AppText style={styles.helper}>Forgot your MPIN? Re-authenticate with your account password to replace it.</AppText>
-                </View>
+                ) : null}
+
+                {configured && recoveryMode === 'reset' ? (
+                  <View style={styles.field}>
+                    <AppText style={styles.label}>Account password</AppText>
+                    <AppTextInput
+                      accessibilityLabel="Current account password"
+                      style={styles.passwordInput}
+                      value={currentPassword}
+                      onChangeText={setCurrentPassword}
+                      placeholder="Verify your account password"
+                      placeholderTextColor={theme.tokens.textMuted}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoComplete="current-password"
+                      textContentType="password"
+                    />
+                    <AppText style={styles.helper}>
+                      Forgot your MPIN? Re-authenticate with your account password to replace it.
+                    </AppText>
+                  </View>
+                ) : null}
+
+                <PinField
+                  label={configured ? 'New MPIN' : 'Four-digit MPIN'}
+                  value={newMpin}
+                  onChangeText={setNewMpin}
+                  styles={styles}
+                  tokens={theme.tokens}
+                />
+                <PinField
+                  label="Confirm MPIN"
+                  value={confirmation}
+                  onChangeText={setConfirmation}
+                  styles={styles}
+                  tokens={theme.tokens}
+                />
+
+                {error ? <StatusBanner tone="error" message={error} /> : null}
+                {success ? <StatusBanner tone="success" message={success} /> : null}
+
+                <PrimaryButton
+                  title={title}
+                  onPress={() => void submit()}
+                  loading={saving}
+                />
+              </View>
+
+              {configured ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setRecoveryMode((mode) => (mode === 'change' ? 'reset' : 'change'));
+                    setCurrentMpin('');
+                    setCurrentPassword('');
+                    setNewMpin('');
+                    setConfirmation('');
+                    setError(null);
+                    setSuccess(null);
+                  }}
+                  style={styles.secondaryButton}
+                >
+                  <AppText style={styles.secondaryText}>
+                    {recoveryMode === 'reset'
+                      ? 'I remember my current MPIN'
+                      : 'Forgot MPIN? Reset with account password'}
+                  </AppText>
+                </Pressable>
               ) : null}
 
-              <PinField label={configured ? 'New MPIN' : 'Four-digit MPIN'} value={newMpin} onChangeText={setNewMpin} styles={styles} colors={theme.tokens} />
-              <PinField label="Confirm MPIN" value={confirmation} onChangeText={setConfirmation} styles={styles} colors={theme.tokens} />
-
-              {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
-              {success ? <AppText accessibilityLiveRegion="polite" style={styles.success}>{success}</AppText> : null}
-
-              <Pressable
-                accessibilityRole="button"
-                disabled={saving}
-                onPress={() => void submit()}
-                style={[styles.primaryButton, saving && styles.disabled]}
-              >
-                {saving
-                  ? <ActivityIndicator color={theme.actionPrimaryText} />
-                  : <AppText style={styles.primaryText}>{title}</AppText>}
-              </Pressable>
-            </View>
-
-            {configured ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setRecoveryMode((mode) => mode === 'change' ? 'reset' : 'change');
-                  setCurrentMpin('');
-                  setCurrentPassword('');
-                  setNewMpin('');
-                  setConfirmation('');
-                  setError(null);
-                  setSuccess(null);
-                }}
-                style={styles.secondaryButton}
-              >
-                <AppText style={styles.secondaryText}>
-                  {recoveryMode === 'reset' ? 'I remember my current MPIN' : 'Forgot MPIN? Reset with account password'}
+              <View style={styles.notice}>
+                <SymbolView
+                  name={{ ios: 'info.circle.fill', android: 'info', web: 'info' }}
+                  size={16}
+                  tintColor={theme.tokens.textMuted}
+                />
+                <AppText style={styles.noticeText}>
+                  Never share your MPIN. Gantbya Pay staff will never ask you for it.
                 </AppText>
-              </Pressable>
-            ) : null}
-
-            <View style={styles.notice}>
-              <SymbolView name={{ ios: 'info.circle.fill', android: 'info', web: 'info' }} size={16} tintColor={theme.textSecondary} />
-              <AppText style={styles.noticeText}>Never share your MPIN. Tap &amp; Pay staff will never ask you for it.</AppText>
-            </View>
-          </>
-        )}
+              </View>
+            </>
+          )}
         </ScrollView>
       </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
@@ -238,13 +262,13 @@ function PinField({
   value,
   onChangeText,
   styles,
-  colors,
+  tokens,
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   styles: ReturnType<typeof createStyles>;
-  colors: ReturnType<typeof useTheme>['tokens'];
+  tokens: ReturnType<typeof useTheme>['tokens'];
 }) {
   return (
     <View style={styles.field}>
@@ -255,7 +279,7 @@ function PinField({
         value={value}
         onChangeText={(text) => onChangeText(text.replace(/\D/g, '').slice(0, 4))}
         placeholder="••••"
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={tokens.textMuted}
         keyboardType="number-pad"
         secureTextEntry
         maxLength={4}
@@ -267,73 +291,90 @@ function PinField({
   );
 }
 
-function createStyles(colors: ReturnType<typeof useTheme>['tokens']) {
-return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  centered: { justifyContent: 'center', alignItems: 'center', padding: Spacing.xl },
-  header: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: { width: 40, height: 40, justifyContent: 'center' },
-  headerTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  headerSpacer: { width: 40 },
-  content: { padding: Spacing.lg },
-  hero: { alignItems: 'center', paddingVertical: Spacing.xl },
-  shield: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.md,
-  },
-  title: { color: colors.textPrimary, fontSize: 22, fontWeight: '800', textAlign: 'center' },
-  description: { color: colors.textSecondary, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: Spacing.sm },
-  loader: { marginTop: Spacing.xl },
-  formCard: {
-    padding: Spacing.lg,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: Spacing.md,
-  },
-  field: { gap: 7 },
-  label: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfacePrimary,
-    paddingHorizontal: 14,
-    color: colors.textPrimary,
-    fontSize: 18,
-    letterSpacing: 5,
-  },
-  helper: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
-  error: { color: Palette.crimsonRed, fontSize: 13, lineHeight: 18 },
-  success: { color: '#1B8A5A', fontSize: 13, lineHeight: 18 },
-  primaryButton: {
-    minHeight: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.actionPrimary,
-    marginTop: Spacing.sm,
-  },
-  primaryText: { color: colors.actionPrimaryText, fontSize: 15, fontWeight: '700' },
-  disabled: { opacity: 0.55 },
-  secondaryButton: { alignItems: 'center', padding: Spacing.md },
-  secondaryText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600', textAlign: 'center' },
-  notice: { flexDirection: 'row', gap: 9, padding: Spacing.md, marginTop: Spacing.sm },
-  noticeText: { flex: 1, color: colors.textMuted, fontSize: 12, lineHeight: 17 },
-});
+function createStyles(theme: ReturnType<typeof useTheme>) {
+  const { tokens } = theme;
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: tokens.background },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.xl },
+    content: { padding: Spacing.four, gap: Spacing.four },
+    introBlock: { gap: Spacing.one, paddingVertical: Spacing.one },
+    title: {
+      color: tokens.textPrimary,
+      fontSize: 20,
+      fontFamily: FontFamilies.bold,
+    },
+    description: {
+      color: tokens.textSecondary,
+      fontSize: 13,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 19,
+    },
+    loader: { marginTop: Spacing.xl },
+    formCard: {
+      padding: Spacing.four,
+      borderRadius: Radius.large,
+      backgroundColor: tokens.surfacePrimary,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      gap: Spacing.four,
+    },
+    field: { gap: 6 },
+    label: {
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    input: {
+      minHeight: 48,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+      paddingHorizontal: 14,
+      color: tokens.textPrimary,
+      fontSize: 18,
+      fontFamily: FontFamilies.bold,
+      letterSpacing: 6,
+    },
+    passwordInput: {
+      minHeight: 48,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+      paddingHorizontal: 14,
+      color: tokens.textPrimary,
+      fontSize: 15,
+      fontFamily: FontFamilies.regular,
+    },
+    helper: {
+      color: tokens.textMuted,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 17,
+    },
+    secondaryButton: {
+      alignItems: 'center',
+      paddingVertical: Spacing.two,
+    },
+    secondaryText: {
+      color: tokens.actionPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+      textAlign: 'center',
+    },
+    notice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+      paddingHorizontal: Spacing.one,
+    },
+    noticeText: {
+      flex: 1,
+      color: tokens.textMuted,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 17,
+    },
+  });
 }

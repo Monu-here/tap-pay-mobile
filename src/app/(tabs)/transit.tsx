@@ -1,38 +1,45 @@
-import {AppText, AppTextInput } from '@/components/typography/app-text';
-import { RouteListSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
-  Platform,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
+import { SymbolView } from 'expo-symbols';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Monochrome, Spacing } from '@/constants/theme';
+import { RouteListSkeleton } from '@/components/skeletons/ScreenSkeletons';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { SectionHeader } from '@/components/ui/section-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import {
   getJourneyOptions,
-  saveRecentJourneySearch,
   getPassengerFavorites,
   getRecentJourneySearches,
   getRouteDepartures,
   getRouteStops,
   getRoutes,
+  saveRecentJourneySearch,
   setRouteFavorite,
   setStopFavorite,
   type FavoriteStopInfo,
+  type RecentJourneySearch,
   type RouteDeparture,
   type RouteInfo,
-  type RecentJourneySearch,
   type StopInfo,
 } from '@/features/passenger/services/passengerApi';
 import {
@@ -44,6 +51,7 @@ import {
   type PublicStop,
   type ServiceNoticeItem,
 } from '@/features/transit/services/transitApi';
+import { useTheme } from '@/hooks/use-theme';
 
 const LIVE_LOCATION_MAX_AGE_MS = 120_000;
 
@@ -55,6 +63,9 @@ function isBusLocationFresh(lastSeenAt: string | null, status: string | null): b
 
 export default function TransitScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const { section, query } = useLocalSearchParams<{ section?: string; query?: string }>();
   const initialSection = section === 'saved' ? 'saved' : 'routes';
   const hasBusSearch = typeof query === 'string' && query.trim().length > 0;
@@ -66,7 +77,6 @@ export default function TransitScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Data states
   const [routes, setRoutes] = useState<RouteInfo[]>([]);
   const [nearbyStops, setNearbyStops] = useState<PublicStop[]>([]);
   const [nearbyBuses, setNearbyBuses] = useState<PublicNearbyBus[]>([]);
@@ -90,7 +100,6 @@ export default function TransitScreen() {
   const [plannerError, setPlannerError] = useState<string | null>(null);
   const [plannerLoading, setPlannerLoading] = useState(false);
 
-  // Route Detail Modal
   const [selectedRoute, setSelectedRoute] = useState<RouteInfo | null>(null);
   const [routeStops, setRouteStops] = useState<StopInfo[]>([]);
   const [loadingStops, setLoadingStops] = useState(false);
@@ -237,7 +246,11 @@ export default function TransitScreen() {
         searchStops(search.to_stop.name),
       ]);
       if (!fromResult.ok || !fromResult.data || !toResult.ok || !toResult.data) {
-        setPlannerError((!fromResult.ok && fromResult.message) || (!toResult.ok && toResult.message) || 'Could not reload the selected stops.');
+        setPlannerError(
+          (!fromResult.ok && fromResult.message) ||
+            (!toResult.ok && toResult.message) ||
+            'Could not reload the selected stops.',
+        );
         return;
       }
       const from = fromResult.data.stops.find((stop) => stop.id === search.from_stop?.id);
@@ -279,13 +292,13 @@ export default function TransitScreen() {
   });
 
   const searchPlannerStops = async (direction: 'from' | 'to') => {
-    const query = direction === 'from' ? fromStopQuery : toStopQuery;
-    if (query.trim().length < 2) {
+    const stopQuery = direction === 'from' ? fromStopQuery : toStopQuery;
+    if (stopQuery.trim().length < 2) {
       setPlannerError('Enter at least two characters to search for a stop.');
       return;
     }
     setPlannerError(null);
-    const result = await searchStops(query.trim());
+    const result = await searchStops(stopQuery.trim());
     if (!result.ok || !result.data) {
       setPlannerError(result.message || 'Could not search stops.');
       return;
@@ -330,9 +343,9 @@ export default function TransitScreen() {
       Alert.alert('Could not update favorite', result.message || 'Please try again.');
       return;
     }
-    setFavoriteRouteIds((current) => nextFavorite
-      ? [...current, routeId]
-      : current.filter((id) => id !== routeId));
+    setFavoriteRouteIds((current) =>
+      nextFavorite ? [...current, routeId] : current.filter((id) => id !== routeId),
+    );
   };
 
   const toggleStopFavorite = async (stopId: number) => {
@@ -342,92 +355,158 @@ export default function TransitScreen() {
       Alert.alert('Could not update favorite', result.message || 'Please try again.');
       return;
     }
-    setFavoriteStopIds((current) => nextFavorite
-      ? [...current, stopId]
-      : current.filter((id) => id !== stopId));
+    setFavoriteStopIds((current) =>
+      nextFavorite ? [...current, stopId] : current.filter((id) => id !== stopId),
+    );
     setFavoriteStops((current) => {
       if (!nextFavorite) return current.filter((stop) => stop.id !== stopId);
       if (current.some((stop) => stop.id === stopId)) return current;
       const stop = nearbyStops.find((item) => item.id === stopId);
       return stop
-        ? [...current, {
-            id: stop.id,
-            name: stop.name,
-            code: stop.code,
-            latitude: stop.latitude,
-            longitude: stop.longitude,
-          }]
+        ? [
+            ...current,
+            {
+              id: stop.id,
+              name: stop.name,
+              code: stop.code,
+              latitude: stop.latitude,
+              longitude: stop.longitude,
+            },
+          ]
         : current;
     });
   };
 
+  const renderRouteList = (items: RouteInfo[], savedMode = false) => (
+    <View style={styles.groupedSurface}>
+      {items.map((route, index) => {
+        const isFavorite = favoriteRouteIds.includes(route.id);
+        return (
+          <View key={route.id} style={[styles.routeRow, index > 0 && styles.rowDivider]}>
+            <Pressable
+              onPress={() => void handleOpenRouteDetails(route)}
+              style={styles.routeOpenButton}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${route.name} route details`}
+            >
+              <View style={styles.routeCodeBadge}>
+                <AppText style={styles.routeCodeText}>{route.code}</AppText>
+              </View>
+              <View style={styles.routeTitleGroup}>
+                <AppText style={styles.routeName}>{route.name}</AppText>
+                <AppText style={styles.routeCompany} numberOfLines={1}>
+                  {route.origin_stop && route.destination_stop
+                    ? `${route.origin_stop} → ${route.destination_stop}`
+                    : route.company_name || 'Public Transit'}
+                </AppText>
+                {(route.company_name || route.distance_km || route.estimated_minutes) ? (
+                  <AppText style={styles.routeMetaLine} numberOfLines={1}>
+                    {[
+                      route.company_name,
+                      route.distance_km ? `${route.distance_km} km` : null,
+                      route.estimated_minutes ? `${route.estimated_minutes} min` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                ) : null}
+              </View>
+            </Pressable>
+            <Pressable
+              onPress={() => void toggleRouteFavorite(route.id)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                savedMode
+                  ? `Remove ${route.name} from saved routes`
+                  : `${isFavorite ? 'Remove' : 'Save'} ${route.name} favorite`
+              }
+              hitSlop={10}
+              style={styles.favoriteButton}
+            >
+              <SymbolView
+                name={{
+                  ios: isFavorite ? 'star.fill' : 'star',
+                  android: isFavorite ? 'star' : 'star_outline',
+                  web: isFavorite ? 'star' : 'star_outline',
+                }}
+                size={18}
+                tintColor={isFavorite ? theme.tokens.actionPrimary : theme.tokens.textMuted}
+              />
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
+  );
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+    <View style={styles.container}>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <AppText style={styles.headerTitle}>Explore Transit</AppText>
-      </View>
+      <AppScreenHeader
+        title="Transit"
+        subtitle="Routes, nearby stops & live schedules"
+        showBack={false}
+      />
 
-      {/* Search Bar */}
-      <View style={styles.searchBarWrap}>
-        <SymbolView
-          name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-          size={16}
-          tintColor={Monochrome.textMuted}
-        />
-        <AppTextInput
-          style={styles.searchInput}
-          placeholder="Search routes and bus stops..."
-          placeholderTextColor={Monochrome.textMuted}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        {searchQuery.length > 0 && (
-          <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-            <SymbolView
-              name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-              size={16}
-              tintColor={Monochrome.textMuted}
-            />
+      <View style={styles.controlsWrap}>
+        <View style={styles.searchBarWrap}>
+          <SymbolView
+            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+            size={16}
+            tintColor={theme.tokens.textMuted}
+          />
+          <AppTextInput
+            style={styles.searchInput}
+            placeholder="Search routes, buses, or stops"
+            placeholderTextColor={theme.tokens.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <SymbolView
+                name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+                size={16}
+                tintColor={theme.tokens.textMuted}
+              />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.segmentBar}>
+          <Pressable
+            onPress={() => setActiveSegment('routes')}
+            style={[styles.segmentBtn, activeSegment === 'routes' && styles.segmentBtnActive]}
+          >
+            <AppText style={[styles.segmentText, activeSegment === 'routes' && styles.segmentTextActive]}>
+              Routes
+            </AppText>
           </Pressable>
-        )}
-      </View>
-
-      {/* Segment Navigation */}
-      <View style={styles.segmentBar}>
-        <Pressable
-          onPress={() => setActiveSegment('routes')}
-          style={[styles.segmentBtn, activeSegment === 'routes' && styles.segmentBtnActive]}
-        >
-          <AppText style={[styles.segmentText, activeSegment === 'routes' && styles.segmentTextActive]}>
-            Routes
-          </AppText>
-        </Pressable>
-        <Pressable
-          onPress={() => setActiveSegment('nearby')}
-          style={[styles.segmentBtn, activeSegment === 'nearby' && styles.segmentBtnActive]}
-        >
-          <AppText style={[styles.segmentText, activeSegment === 'nearby' && styles.segmentTextActive]}>
-            Nearby
-          </AppText>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            setShowFavoritesOnly(false);
-            setActiveSegment('saved');
-          }}
-          style={[styles.segmentBtn, activeSegment === 'saved' && styles.segmentBtnActive]}
-        >
-          <AppText style={[styles.segmentText, activeSegment === 'saved' && styles.segmentTextActive]}>
-            Saved Routes
-          </AppText>
-        </Pressable>
+          <Pressable
+            onPress={() => setActiveSegment('nearby')}
+            style={[styles.segmentBtn, activeSegment === 'nearby' && styles.segmentBtnActive]}
+          >
+            <AppText style={[styles.segmentText, activeSegment === 'nearby' && styles.segmentTextActive]}>
+              Nearby
+            </AppText>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              setShowFavoritesOnly(false);
+              setActiveSegment('saved');
+            }}
+            style={[styles.segmentBtn, activeSegment === 'saved' && styles.segmentBtnActive]}
+          >
+            <AppText style={[styles.segmentText, activeSegment === 'saved' && styles.segmentTextActive]}>
+              Saved
+            </AppText>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 96 }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -436,7 +515,7 @@ export default function TransitScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadTransitData(true)}
-            tintColor={Monochrome.textPrimary}
+            tintColor={theme.tokens.actionPrimary}
           />
         }
       >
@@ -444,33 +523,58 @@ export default function TransitScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/passenger/tracking' as any)}
-            style={styles.trackingButton}
+            style={styles.quickActionPrimary}
           >
-            <SymbolView name={{ ios: 'location.north.line.fill', android: 'near_me', web: 'near_me' }} size={16} tintColor={Monochrome.actionPrimaryText} />
-            <AppText style={styles.trackingButtonText}>Live Bus Tracking</AppText>
+            <SymbolView
+              name={{ ios: 'location.north.line.fill', android: 'near_me', web: 'near_me' }}
+              size={15}
+              tintColor={theme.tokens.actionPrimaryText}
+            />
+            <AppText style={styles.quickActionPrimaryText}>Live Bus Map</AppText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/travel' as any)}
-            style={styles.travelHistoryButton}
+            style={styles.quickActionSecondary}
           >
-            <SymbolView name={{ ios: 'clock.arrow.circlepath', android: 'history', web: 'history' }} size={16} tintColor={Monochrome.textPrimary} />
-            <AppText style={styles.travelHistoryButtonText}>Travel History</AppText>
+            <SymbolView
+              name={{ ios: 'clock.arrow.circlepath', android: 'history', web: 'history' }}
+              size={15}
+              tintColor={theme.tokens.textPrimary}
+            />
+            <AppText style={styles.quickActionSecondaryText}>Travel History</AppText>
           </Pressable>
         </View>
 
-        {/* ROUTES TAB */}
         {activeSegment === 'routes' && (
           <View style={styles.sectionContainer}>
             {(serviceNotices.length > 0 || serviceNoticesError) && (
-              <View style={styles.serviceNoticesCard}>
-                <AppText style={styles.serviceNoticesHeading}>Current service notices</AppText>
-                {serviceNoticesError ? <AppText style={styles.serviceNoticeError}>{serviceNoticesError}</AppText> : null}
-                {serviceNotices.map((notice) => (
-                  <View key={notice.id} style={styles.serviceNoticeItem}>
+              <View style={styles.groupedSurface}>
+                <View style={styles.panelHeader}>
+                  <AppText style={styles.panelTitle}>Service notices</AppText>
+                </View>
+                {serviceNoticesError ? (
+                  <View style={styles.noticePad}>
+                    <StatusBanner tone="warning" message={serviceNoticesError} />
+                  </View>
+                ) : null}
+                {serviceNotices.map((notice, index) => (
+                  <View
+                    key={notice.id}
+                    style={[styles.serviceNoticeItem, index > 0 && styles.rowDivider]}
+                  >
                     <View style={styles.serviceNoticeTitleRow}>
                       <AppText style={styles.serviceNoticeTitle}>{notice.title}</AppText>
-                      <AppText style={styles.serviceNoticeSeverity}>{notice.severity.toUpperCase()}</AppText>
+                      <StatusBadge
+                        label={notice.severity}
+                        tone={
+                          notice.severity === 'closure' || notice.severity === 'disruption'
+                            ? 'danger'
+                            : notice.severity === 'delay'
+                              ? 'warning'
+                              : 'info'
+                        }
+                      />
                     </View>
                     <AppText style={styles.serviceNoticeText}>{notice.message}</AppText>
                     <AppText style={styles.serviceNoticeMeta}>
@@ -482,13 +586,15 @@ export default function TransitScreen() {
                 ))}
               </View>
             )}
-            <View style={styles.plannerCard}>
-              <AppText style={styles.plannerTitle}>Plan a journey</AppText>
+
+            <View style={styles.plannerPanel}>
+              <AppText style={styles.panelTitle}>Plan a journey</AppText>
+
               <View style={styles.plannerSearchRow}>
                 <AppTextInput
                   style={styles.plannerInput}
                   placeholder="Starting stop"
-                  placeholderTextColor={Monochrome.textMuted}
+                  placeholderTextColor={theme.tokens.textMuted}
                   value={fromStopQuery}
                   onChangeText={(value) => {
                     setFromStopQuery(value);
@@ -508,24 +614,30 @@ export default function TransitScreen() {
                   <AppText style={styles.plannerSearchButtonText}>Search</AppText>
                 </Pressable>
               </View>
-              {fromStopResults.map((stop) => (
-                <Pressable
-                  key={stop.id}
-                  onPress={() => {
-                    setFromStop(stop);
-                    setFromStopQuery(stop.name);
-                    setFromStopResults([]);
-                  }}
-                  style={styles.plannerStopOption}
-                >
-                  <AppText style={styles.plannerStopText}>{stop.name}</AppText>
-                </Pressable>
-              ))}
+
+              {fromStopResults.length > 0 ? (
+                <View style={styles.stopSuggestionList}>
+                  {fromStopResults.map((stop, idx) => (
+                    <Pressable
+                      key={stop.id}
+                      onPress={() => {
+                        setFromStop(stop);
+                        setFromStopQuery(stop.name);
+                        setFromStopResults([]);
+                      }}
+                      style={[styles.plannerStopOption, idx > 0 && styles.rowDivider]}
+                    >
+                      <AppText style={styles.plannerStopText}>{stop.name}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+
               <View style={styles.plannerSearchRow}>
                 <AppTextInput
                   style={styles.plannerInput}
                   placeholder="Destination stop"
-                  placeholderTextColor={Monochrome.textMuted}
+                  placeholderTextColor={theme.tokens.textMuted}
                   value={toStopQuery}
                   onChangeText={(value) => {
                     setToStopQuery(value);
@@ -545,176 +657,129 @@ export default function TransitScreen() {
                   <AppText style={styles.plannerSearchButtonText}>Search</AppText>
                 </Pressable>
               </View>
-              {toStopResults.map((stop) => (
-                <Pressable
-                  key={stop.id}
-                  onPress={() => {
-                    setToStop(stop);
-                    setToStopQuery(stop.name);
-                    setToStopResults([]);
-                  }}
-                  style={styles.plannerStopOption}
-                >
-                  <AppText style={styles.plannerStopText}>{stop.name}</AppText>
-                </Pressable>
-              ))}
-              <Pressable
-                accessibilityRole="button"
+
+              {toStopResults.length > 0 ? (
+                <View style={styles.stopSuggestionList}>
+                  {toStopResults.map((stop, idx) => (
+                    <Pressable
+                      key={stop.id}
+                      onPress={() => {
+                        setToStop(stop);
+                        setToStopQuery(stop.name);
+                        setToStopResults([]);
+                      }}
+                      style={[styles.plannerStopOption, idx > 0 && styles.rowDivider]}
+                    >
+                      <AppText style={styles.plannerStopText}>{stop.name}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+
+              <PrimaryButton
+                title="Find direct routes"
                 onPress={() => void planJourney()}
-                disabled={plannerLoading}
-                style={styles.planButton}
-              >
-                {plannerLoading
-                  ? <ActivityIndicator size="small" color={Monochrome.actionPrimaryText} />
-                  : <AppText style={styles.planButtonText}>Find direct routes</AppText>}
-              </Pressable>
+                loading={plannerLoading}
+              />
+
+              {plannerError ? <StatusBanner tone="error" message={plannerError} /> : null}
+
               {recentSearches.length > 0 ? (
                 <View style={styles.recentSearches}>
                   <AppText style={styles.recentSearchesHeading}>Recent searches</AppText>
-                  {recentSearches.slice(0, 5).map((search) => (
-                    <Pressable
-                      key={search.id}
-                      accessibilityRole="button"
-                      onPress={() => void reopenRecentSearch(search)}
-                      style={styles.recentSearchRow}
-                    >
-                      <AppText style={styles.recentSearchText}>
-                        {search.from_stop?.name || 'Unavailable stop'} → {search.to_stop?.name || 'Unavailable stop'}
-                      </AppText>
-                      <AppText style={styles.recentSearchDate}>{new Date(search.searched_at).toLocaleDateString()}</AppText>
-                    </Pressable>
-                  ))}
+                  <View style={styles.stopSuggestionList}>
+                    {recentSearches.slice(0, 5).map((search, idx) => (
+                      <Pressable
+                        key={search.id}
+                        accessibilityRole="button"
+                        onPress={() => void reopenRecentSearch(search)}
+                        style={[styles.recentSearchRow, idx > 0 && styles.rowDivider]}
+                      >
+                        <AppText style={styles.recentSearchText} numberOfLines={1}>
+                          {search.from_stop?.name || 'Unavailable stop'} → {search.to_stop?.name || 'Unavailable stop'}
+                        </AppText>
+                        <AppText style={styles.recentSearchDate}>
+                          {new Date(search.searched_at).toLocaleDateString()}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </View>
                   {recentSearchError ? <AppText style={styles.plannerHint}>{recentSearchError}</AppText> : null}
                 </View>
               ) : recentSearchError ? (
                 <AppText style={styles.plannerHint}>{recentSearchError}</AppText>
               ) : null}
-              {plannerError && <AppText style={styles.plannerError}>{plannerError}</AppText>}
-              {journeyOptions.map((route) => (
-                <Pressable
-                  key={route.id}
-                  onPress={() => handleOpenRouteDetails(route)}
-                  style={styles.journeyOption}
-                >
-                  <AppText style={styles.journeyOptionName}>{route.name} · {route.code}</AppText>
-                  <AppText style={styles.journeyOptionMeta}>
-                    {route.company_name || 'Public Transit'}
-                    {route.estimated_minutes ? ` · about ${route.estimated_minutes} min` : ''}
-                  </AppText>
-                </Pressable>
-              ))}
-              {journeyOptions.length === 0 && fromStop && toStop && !plannerLoading && !plannerError && (
+
+              {journeyOptions.length > 0 ? (
+                <View style={styles.stopSuggestionList}>
+                  {journeyOptions.map((route, idx) => (
+                    <Pressable
+                      key={route.id}
+                      onPress={() => handleOpenRouteDetails(route)}
+                      style={[styles.journeyOption, idx > 0 && styles.rowDivider]}
+                    >
+                      <AppText style={styles.journeyOptionName}>{route.name} · {route.code}</AppText>
+                      <AppText style={styles.journeyOptionMeta}>
+                        {route.company_name || 'Public Transit'}
+                        {route.estimated_minutes ? ` · ~${route.estimated_minutes} min` : ''}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+
+              {journeyOptions.length === 0 && fromStop && toStop && !plannerLoading && !plannerError ? (
                 <AppText style={styles.plannerHint}>No direct route was found for the selected stops.</AppText>
-              )}
+              ) : null}
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={showFavoritesOnly ? 'Show all routes' : `Show saved routes, ${favoriteRouteIds.length} saved`}
-              onPress={() => setShowFavoritesOnly((current) => !current)}
-              style={styles.favoriteFilter}
-            >
-              <AppText style={styles.favoriteFilterText}>
-                {showFavoritesOnly ? 'Show all routes' : `Saved routes (${favoriteRouteIds.length})`}
-              </AppText>
-            </Pressable>
+            <View style={styles.routesHeaderRow}>
+              <SectionHeader title="All routes" />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  showFavoritesOnly
+                    ? 'Show all routes'
+                    : `Show saved routes, ${favoriteRouteIds.length} saved`
+                }
+                onPress={() => setShowFavoritesOnly((current) => !current)}
+                style={[styles.filterPill, showFavoritesOnly && styles.filterPillActive]}
+              >
+                <AppText style={[styles.filterPillText, showFavoritesOnly && styles.filterPillTextActive]}>
+                  {showFavoritesOnly ? 'Showing saved' : `Saved (${favoriteRouteIds.length})`}
+                </AppText>
+              </Pressable>
+            </View>
 
             {loading && !refreshing ? (
               <RouteListSkeleton count={3} />
             ) : filteredRoutes.length > 0 ? (
-              filteredRoutes.map((route) => (
-                <View key={route.id} style={styles.routeCard}>
-                  <View style={styles.routeCardTop}>
-                    <Pressable
-                      onPress={() => handleOpenRouteDetails(route)}
-                      style={styles.routeOpenButton}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${route.name} route details`}
-                    >
-                      <View style={styles.routeCodeBadge}>
-                        <AppText style={styles.routeCodeText}>{route.code}</AppText>
-                      </View>
-                      <View style={styles.routeTitleGroup}>
-                        <AppText style={styles.routeName}>{route.name}</AppText>
-                        <AppText style={styles.routeCompany}>{route.company_name || 'Public Transit'}</AppText>
-                      </View>
-                      <SymbolView
-                        name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                        size={14}
-                        tintColor={Monochrome.textMuted}
-                      />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void toggleRouteFavorite(route.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${favoriteRouteIds.includes(route.id) ? 'Remove' : 'Save'} ${route.name} favorite`}
-                      hitSlop={8}
-                      style={styles.favoriteButton}
-                    >
-                      <SymbolView
-                        name={{ ios: favoriteRouteIds.includes(route.id) ? 'star.fill' : 'star', android: favoriteRouteIds.includes(route.id) ? 'star' : 'star_outline', web: favoriteRouteIds.includes(route.id) ? 'star' : 'star_outline' }}
-                        size={18}
-                        tintColor={Monochrome.textPrimary}
-                      />
-                    </Pressable>
-                  </View>
-
-                  <Pressable onPress={() => handleOpenRouteDetails(route)}>
-                    <View style={styles.routeMetricsRow}>
-                      <View style={styles.metricItem}>
-                        <SymbolView
-                          name={{ ios: 'mappin.and.ellipse', android: 'place', web: 'place' }}
-                          size={14}
-                          tintColor={Monochrome.textSecondary}
-                        />
-                        <AppText style={styles.metricText} numberOfLines={1}>
-                          {route.origin_stop && route.destination_stop
-                            ? `${route.origin_stop} → ${route.destination_stop}`
-                            : 'Public Bus Route'}
-                        </AppText>
-                      </View>
-                      <View style={styles.metricPills}>
-                        {route.distance_km ? (
-                          <AppText style={styles.pillDistance}>{route.distance_km} km</AppText>
-                        ) : null}
-                        {route.estimated_minutes ? (
-                          <AppText style={styles.pillDuration}>{route.estimated_minutes} min</AppText>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                </View>
-              ))
+              renderRouteList(filteredRoutes)
             ) : (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyText}>No matching routes found</AppText>
-              </View>
+              <EmptyState
+                title="No matching routes"
+                description="Try clearing your filter or searching with another stop or route name."
+              />
             )}
           </View>
         )}
 
-        {/* NEARBY TAB */}
         {activeSegment === 'nearby' && (
           <View style={styles.sectionContainer}>
-            {loading && !refreshing ? (
-              <RouteListSkeleton count={2} />
-            ) : null}
-            {nearbyError ? (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyText}>{nearbyError}</AppText>
-              </View>
-            ) : null}
-            {favoriteStops.length > 0 && (
+            {loading && !refreshing ? <RouteListSkeleton count={2} /> : null}
+            {nearbyError ? <StatusBanner tone="warning" message={nearbyError} /> : null}
+
+            {favoriteStops.length > 0 ? (
               <View style={styles.nearbyGroup}>
-                <AppText style={styles.subHeading}>Saved Stops</AppText>
-                <View style={styles.cardList}>
+                <SectionHeader title="Saved stops" />
+                <View style={styles.groupedSurface}>
                   {favoriteStops.map((stop, index) => (
                     <View key={stop.id} style={[styles.stopRow, index > 0 && styles.rowDivider]}>
                       <View style={styles.stopIconBox}>
                         <SymbolView
                           name={{ ios: 'star.fill', android: 'star', web: 'star' }}
-                          size={18}
-                          tintColor={Monochrome.textPrimary}
+                          size={16}
+                          tintColor={theme.tokens.actionPrimary}
                         />
                       </View>
                       <View style={styles.stopInfo}>
@@ -730,118 +795,134 @@ export default function TransitScreen() {
                         <SymbolView
                           name={{ ios: 'star.slash', android: 'star', web: 'star' }}
                           size={18}
-                          tintColor={Monochrome.textSecondary}
+                          tintColor={theme.tokens.textMuted}
                         />
                       </Pressable>
                     </View>
                   ))}
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {!nearbyLocationAvailable && (
-              <View style={styles.emptyCard}>
-                <SymbolView
-                  name={{ ios: 'location.slash', android: 'location_off', web: 'location_off' }}
-                  size={32}
-                  tintColor={Monochrome.textMuted}
-                />
-                <AppText style={styles.emptyTitle}>Location Access Needed</AppText>
-                <AppText style={styles.emptyText}>
-                  Enable device GPS permissions to see live buses and stops closest to your position.
-                </AppText>
-              </View>
-            )}
+            {!nearbyLocationAvailable && !loading ? (
+              <EmptyState
+                icon={{ ios: 'location.slash', android: 'location_off', web: 'location_off' }}
+                title="Location access needed"
+                description="Enable device GPS permissions to see live buses and stops closest to your position."
+              />
+            ) : null}
 
-            {filteredNearbyBuses.length > 0 && (
+            {filteredNearbyBuses.length > 0 ? (
               <View style={styles.nearbyGroup}>
-                <AppText style={styles.subHeading}>
-                  {searchQuery.trim() ? 'Bus Search Results' : 'Nearby Active Buses'}
-                </AppText>
-                <View style={styles.cardList}>
-                  {filteredNearbyBuses.map((bus, idx) => (
-                    <View key={bus.bus_id} style={[styles.busRow, idx > 0 && styles.rowDivider]}>
-                      <View style={styles.busIconBox}>
-                        <SymbolView
-                          name={{ ios: 'bus.fill', android: 'directions_bus', web: 'directions_bus' }}
-                          size={18}
-                          tintColor={Monochrome.textPrimary}
-                        />
-                      </View>
-                      <View style={styles.busInfo}>
-                        <AppText style={styles.busNumber}>{bus.bus_number}</AppText>
-                        <AppText style={styles.busRouteName}>{bus.route.name || 'Active Line'}</AppText>
-                        <AppText style={styles.busCompany}>{bus.company.name || 'Operator unavailable'}</AppText>
-                        {typeof bus.distance_km === 'number' ? (
-                          <AppText style={styles.busCompany}>{bus.distance_km.toFixed(1)} km away</AppText>
-                        ) : null}
-                      </View>
-                      <View style={styles.busLiveRight}>
-                        <View style={styles.liveIndicator}>
-                          <View style={[styles.liveDot, !isBusLocationFresh(bus.last_seen_at, bus.status) && styles.staleDot]} />
-                          <AppText style={[styles.liveText, !isBusLocationFresh(bus.last_seen_at, bus.status) && styles.staleText]}>
-                            {isBusLocationFresh(bus.last_seen_at, bus.status) ? 'Live' : 'Location stale'}
+                <SectionHeader
+                  title={searchQuery.trim() ? 'Matching buses' : 'Nearby active buses'}
+                />
+                <View style={styles.groupedSurface}>
+                  {filteredNearbyBuses.map((bus, idx) => {
+                    const fresh = isBusLocationFresh(bus.last_seen_at, bus.status);
+                    return (
+                      <View key={bus.bus_id} style={[styles.busRow, idx > 0 && styles.rowDivider]}>
+                        <View style={styles.busIconBox}>
+                          <SymbolView
+                            name={{ ios: 'bus.fill', android: 'directions_bus', web: 'directions_bus' }}
+                            size={16}
+                            tintColor={theme.tokens.actionPrimary}
+                          />
+                        </View>
+                        <View style={styles.busInfo}>
+                          <AppText style={styles.busNumber}>{bus.bus_number}</AppText>
+                          <AppText style={styles.busRouteName}>{bus.route.name || 'Active Line'}</AppText>
+                          <AppText style={styles.busCompany}>
+                            {bus.company.name || 'Operator unavailable'}
+                            {typeof bus.distance_km === 'number'
+                              ? ` · ${bus.distance_km.toFixed(1)} km away`
+                              : ''}
                           </AppText>
                         </View>
+                        <StatusBadge
+                          label={fresh ? 'Live' : 'Stale'}
+                          tone={fresh ? 'success' : 'neutral'}
+                        />
                       </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {nearbyStops.length > 0 && (
+            {nearbyStops.length > 0 ? (
               <View style={styles.nearbyGroup}>
-                <AppText style={styles.subHeading}>Nearby Bus Stops</AppText>
-                <View style={styles.cardList}>
-                  {nearbyStops.map((stop, idx) => (
-                    <View key={stop.id} style={[styles.stopRow, idx > 0 && styles.rowDivider]}>
-                      <View style={styles.stopIconBox}>
-                        <SymbolView
-                          name={{ ios: 'mappin.circle.fill', android: 'place', web: 'place' }}
-                          size={18}
-                          tintColor={Monochrome.textPrimary}
-                        />
+                <SectionHeader title="Nearby bus stops" />
+                <View style={styles.groupedSurface}>
+                  {nearbyStops.map((stop, idx) => {
+                    const isFav = favoriteStopIds.includes(stop.id);
+                    return (
+                      <View key={stop.id} style={[styles.stopRow, idx > 0 && styles.rowDivider]}>
+                        <View style={styles.stopIconBox}>
+                          <SymbolView
+                            name={{ ios: 'mappin.circle.fill', android: 'place', web: 'place' }}
+                            size={16}
+                            tintColor={theme.tokens.textSecondary}
+                          />
+                        </View>
+                        <View style={styles.stopInfo}>
+                          <AppText style={styles.stopName}>{stop.name}</AppText>
+                          <AppText style={styles.stopCode}>
+                            {stop.code || 'Transit Stop'}
+                            {typeof stop.distance_km === 'number'
+                              ? ` · ${Math.round(stop.distance_km * 1000)}m`
+                              : ''}
+                          </AppText>
+                        </View>
+                        <Pressable
+                          onPress={() => void toggleStopFavorite(stop.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${isFav ? 'Remove' : 'Save'} ${stop.name} favorite`}
+                          hitSlop={8}
+                        >
+                          <SymbolView
+                            name={{
+                              ios: isFav ? 'star.fill' : 'star',
+                              android: isFav ? 'star' : 'star_outline',
+                              web: isFav ? 'star' : 'star_outline',
+                            }}
+                            size={18}
+                            tintColor={isFav ? theme.tokens.actionPrimary : theme.tokens.textMuted}
+                          />
+                        </Pressable>
                       </View>
-                      <View style={styles.stopInfo}>
-                        <AppText style={styles.stopName}>{stop.name}</AppText>
-                        <AppText style={styles.stopCode}>{stop.code || 'Transit Stop'}</AppText>
-                      </View>
-                      {typeof stop.distance_km === 'number' && (
-                        <AppText style={styles.stopDistance}>{Math.round(stop.distance_km * 1000)}m away</AppText>
-                      )}
-                      <Pressable
-                        onPress={() => void toggleStopFavorite(stop.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${favoriteStopIds.includes(stop.id) ? 'Remove' : 'Save'} ${stop.name} favorite`}
-                        hitSlop={8}
-                      >
-                        <SymbolView
-                          name={{ ios: favoriteStopIds.includes(stop.id) ? 'star.fill' : 'star', android: favoriteStopIds.includes(stop.id) ? 'star' : 'star_outline', web: favoriteStopIds.includes(stop.id) ? 'star' : 'star_outline' }}
-                          size={18}
-                          tintColor={Monochrome.textPrimary}
-                        />
-                      </Pressable>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {nearbyLocationAvailable && !nearbyError && !loading && nearbyBuses.length === 0 && nearbyStops.length === 0 && (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyText}>
-                  {searchQuery.trim()
+            {nearbyLocationAvailable &&
+            !nearbyError &&
+            !loading &&
+            nearbyBuses.length === 0 &&
+            nearbyStops.length === 0 ? (
+              <EmptyState
+                title="Nothing nearby"
+                description={
+                  searchQuery.trim()
                     ? `No nearby buses match “${searchQuery.trim()}”.`
-                    : 'No buses or stops were found within the nearby search area.'}
-                </AppText>
-              </View>
-            )}
-            {searchQuery.trim() && nearbyLocationAvailable && !nearbyError && !loading && filteredNearbyBuses.length === 0 && (nearbyBuses.length > 0 || nearbyStops.length > 0) && (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyText}>No nearby buses match “{searchQuery.trim()}”.</AppText>
-              </View>
-            )}
+                    : 'No buses or stops were found within the nearby search area.'
+                }
+              />
+            ) : null}
+
+            {searchQuery.trim() &&
+            nearbyLocationAvailable &&
+            !nearbyError &&
+            !loading &&
+            filteredNearbyBuses.length === 0 &&
+            (nearbyBuses.length > 0 || nearbyStops.length > 0) ? (
+              <EmptyState
+                title="No matching buses"
+                description={`No nearby buses match “${searchQuery.trim()}”.`}
+              />
+            ) : null}
           </View>
         )}
 
@@ -850,74 +931,39 @@ export default function TransitScreen() {
             {loading && !refreshing ? (
               <RouteListSkeleton count={3} />
             ) : filteredRoutes.length > 0 ? (
-              filteredRoutes.map((route) => (
-                <View key={route.id} style={styles.routeCard}>
-                  <View style={styles.routeCardTop}>
-                    <Pressable
-                      onPress={() => void handleOpenRouteDetails(route)}
-                      style={styles.routeOpenButton}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${route.name} route details`}
-                    >
-                      <View style={styles.routeCodeBadge}>
-                        <AppText style={styles.routeCodeText}>{route.code}</AppText>
-                      </View>
-                      <View style={styles.routeTitleGroup}>
-                        <AppText style={styles.routeName}>{route.name}</AppText>
-                        <AppText style={styles.routeCompany}>{route.company_name || 'Public Transit'}</AppText>
-                      </View>
-                      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={14} tintColor={Monochrome.textMuted} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void toggleRouteFavorite(route.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${route.name} from saved routes`}
-                      hitSlop={8}
-                      style={styles.favoriteButton}
-                    >
-                      <SymbolView name={{ ios: 'star.fill', android: 'star', web: 'star' }} size={18} tintColor={Monochrome.textPrimary} />
-                    </Pressable>
-                  </View>
-                  <Pressable onPress={() => void handleOpenRouteDetails(route)}>
-                    <View style={styles.routeMetricsRow}>
-                      <AppText style={styles.metricText} numberOfLines={1}>
-                        {route.origin_stop && route.destination_stop
-                          ? `${route.origin_stop} → ${route.destination_stop}`
-                          : 'Public Bus Route'}
-                      </AppText>
-                    </View>
-                  </Pressable>
-                </View>
-              ))
+              renderRouteList(filteredRoutes, true)
             ) : (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyTitle}>No Saved Routes</AppText>
-                <AppText style={styles.emptyText}>
-                  Save a route from the Routes section to find it here later.
-                </AppText>
-                <Pressable onPress={() => setActiveSegment('routes')} style={styles.plannerSearchButton}>
-                  <AppText style={styles.plannerSearchButtonText}>Explore routes</AppText>
-                </Pressable>
-              </View>
+              <EmptyState
+                icon={{ ios: 'star', android: 'star_outline', web: 'star_outline' }}
+                title="No saved routes"
+                description="Save a route from the Routes tab to find it quickly here."
+                actionLabel="Browse routes"
+                onAction={() => setActiveSegment('routes')}
+              />
             )}
           </View>
         )}
       </ScrollView>
 
-      {/* Route Detail Modal */}
-      <Modal visible={selectedRoute !== null} animationType="slide" transparent>
+      <Modal
+        visible={selectedRoute !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSelectedRoute(null)}
+      >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, Spacing.five) }]}>
+            <View style={styles.modalHandle} />
             <View style={styles.modalHeader}>
-              <View>
+              <View style={styles.modalTitleWrap}>
                 <AppText style={styles.modalRouteCode}>{selectedRoute?.code}</AppText>
                 <AppText style={styles.modalRouteName}>{selectedRoute?.name}</AppText>
               </View>
               <Pressable onPress={() => setSelectedRoute(null)} hitSlop={8}>
                 <SymbolView
-                  name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-                  size={22}
-                  tintColor={Monochrome.textMuted}
+                  name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                  size={20}
+                  tintColor={theme.tokens.textSecondary}
                 />
               </Pressable>
             </View>
@@ -925,15 +971,20 @@ export default function TransitScreen() {
             <AppText style={styles.stopsHeading}>Scheduled departures · next 24 hours</AppText>
             {loadingDepartures ? (
               <View style={styles.departureLoading}>
-                <ActivityIndicator size="small" color={Monochrome.textPrimary} />
+                <ActivityIndicator size="small" color={theme.tokens.actionPrimary} />
                 <AppText style={styles.loadingText}>Checking published trip schedules...</AppText>
               </View>
             ) : departureError ? (
-              <AppText style={styles.departureError}>{departureError}</AppText>
+              <View style={styles.departureBannerWrap}>
+                <StatusBanner tone="error" message={departureError} />
+              </View>
             ) : routeDepartures.length > 0 ? (
               <View style={styles.departureList}>
-                {routeDepartures.slice(0, 5).map((departure) => (
-                  <View key={departure.trip_id} style={styles.departureRow}>
+                {routeDepartures.slice(0, 5).map((departure, idx) => (
+                  <View
+                    key={departure.trip_id}
+                    style={[styles.departureRow, idx > 0 && styles.rowDivider]}
+                  >
                     <AppText style={styles.departureTime}>
                       {new Date(departure.scheduled_departure).toLocaleString()}
                     </AppText>
@@ -945,14 +996,16 @@ export default function TransitScreen() {
                 ))}
               </View>
             ) : (
-              <AppText style={styles.departureEmpty}>No scheduled departures are published for this route in the next 24 hours.</AppText>
+              <AppText style={styles.departureEmpty}>
+                No scheduled departures are published for this route in the next 24 hours.
+              </AppText>
             )}
 
-            <AppText style={styles.stopsHeading}>Bus Stops Along This Route</AppText>
+            <AppText style={styles.stopsHeading}>Stops along this route</AppText>
 
             {loadingStops ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color={Monochrome.textPrimary} />
+                <ActivityIndicator size="small" color={theme.tokens.actionPrimary} />
                 <AppText style={styles.loadingText}>Fetching route stops...</AppText>
               </View>
             ) : routeStops.length > 0 ? (
@@ -982,9 +1035,7 @@ export default function TransitScreen() {
                 })}
               </ScrollView>
             ) : (
-              <View style={styles.emptyCard}>
-                <AppText style={styles.emptyText}>No stops registered for this route</AppText>
-              </View>
+              <AppText style={styles.departureEmpty}>No stops registered for this route.</AppText>
             )}
           </View>
         </View>
@@ -993,745 +1044,550 @@ export default function TransitScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Monochrome.background,
-  },
-  header: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    backgroundColor: Monochrome.surfacePrimary,
-    borderBottomWidth: 1,
-    borderBottomColor: Monochrome.border,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Monochrome.textPrimary,
-  },
-  searchBarWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Monochrome.surfaceSecondary,
-    marginHorizontal: Spacing.four,
-    marginVertical: Spacing.two,
-    borderRadius: 12,
-    paddingHorizontal: Spacing.three,
-    height: 44,
-    gap: Spacing.two,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Monochrome.textPrimary,
-  },
-  segmentBar: {
-    flexDirection: 'row',
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 12,
-    marginHorizontal: Spacing.four,
-    marginBottom: Spacing.two,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 7,
-    alignItems: 'center',
-    borderRadius: 9,
-  },
-  segmentBtnActive: {
-    backgroundColor: Monochrome.surfaceElevated,
-  },
-  segmentText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: Monochrome.textMuted,
-  },
-  segmentTextActive: {
-    color: Monochrome.textPrimary,
-    fontWeight: '700',
-  },
-  exploreQuickActions: {
-    gap: Spacing.two,
-  },
-  travelHistoryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderColor: Monochrome.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: Spacing.three,
-    gap: 8,
-  },
-  travelHistoryButtonText: {
-    color: Monochrome.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-    gap: Spacing.three,
-  },
-  sectionContainer: {
-    gap: Spacing.three,
-  },
-  subHeading: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-    marginBottom: 6,
-  },
-  trackingButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Monochrome.actionPrimary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: Spacing.three,
-    gap: 8,
-  },
-  trackingButtonText: {
-    color: Monochrome.actionPrimaryText,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  serviceNoticesCard: {
-    padding: Spacing.three,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    backgroundColor: Monochrome.surfaceSecondary,
-    gap: Spacing.two,
-  },
-  serviceNoticesHeading: {
-    color: Monochrome.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  serviceNoticeItem: {
-    paddingTop: Spacing.two,
-    borderTopWidth: 1,
-    borderTopColor: Monochrome.border,
-    gap: 4,
-  },
-  serviceNoticeTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  serviceNoticeTitle: {
-    flex: 1,
-    color: Monochrome.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  serviceNoticeSeverity: {
-    color: Monochrome.textSecondary,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  serviceNoticeText: {
-    color: Monochrome.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  serviceNoticeMeta: {
-    color: Monochrome.textMuted,
-    fontSize: 10,
-  },
-  serviceNoticeError: {
-    color: Monochrome.textSecondary,
-    fontSize: 11,
-  },
-  plannerCard: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 16,
-    padding: Spacing.four,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    gap: Spacing.two,
-  },
-  plannerTitle: {
-    color: Monochrome.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  plannerSearchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  plannerInput: {
-    flex: 1,
-    minHeight: 42,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    color: Monochrome.textPrimary,
-    backgroundColor: Monochrome.background,
-  },
-  plannerSearchButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: Monochrome.surfaceElevated,
-  },
-  plannerSearchButtonText: {
-    color: Monochrome.textPrimary,
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  plannerStopOption: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 8,
-    backgroundColor: Monochrome.surfaceElevated,
-  },
-  plannerStopText: {
-    color: Monochrome.textPrimary,
-    fontSize: 13,
-  },
-  planButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 42,
-    borderRadius: 10,
-    backgroundColor: Monochrome.actionPrimary,
-  },
-  planButtonText: {
-    color: Monochrome.actionPrimaryText,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  plannerError: {
-    color: Monochrome.textPrimary,
-    fontSize: 12,
-  },
-  plannerHint: {
-    color: Monochrome.textMuted,
-    fontSize: 12,
-  },
-  recentSearches: {
-    gap: 6,
-    paddingTop: Spacing.two,
-  },
-  recentSearchesHeading: {
-    color: Monochrome.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  recentSearchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    backgroundColor: Monochrome.surfaceElevated,
-  },
-  recentSearchText: {
-    flex: 1,
-    color: Monochrome.textPrimary,
-    fontSize: 11,
-  },
-  recentSearchDate: {
-    color: Monochrome.textMuted,
-    fontSize: 10,
-  },
-  journeyOption: {
-    padding: Spacing.three,
-    borderRadius: 10,
-    backgroundColor: Monochrome.surfaceElevated,
-    gap: 4,
-  },
-  journeyOptionName: {
-    color: Monochrome.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  journeyOptionMeta: {
-    color: Monochrome.textMuted,
-    fontSize: 11,
-  },
-  favoriteFilter: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    alignSelf: 'flex-start',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    backgroundColor: Monochrome.surfaceSecondary,
-  },
-  favoriteFilterText: {
-    color: Monochrome.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  loadingBox: {
-    padding: Spacing.five,
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Monochrome.textSecondary,
-  },
-  routeCard: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 16,
-    padding: Spacing.four,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    gap: Spacing.three,
-  },
-  routeCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  routeOpenButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  favoriteButton: {
-    padding: 4,
-  },
-  routeCodeBadge: {
-    backgroundColor: Monochrome.surfaceElevated,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  routeCodeText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  routeTitleGroup: {
-    flex: 1,
-  },
-  routeName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  routeCompany: {
-    fontSize: 12,
-    color: Monochrome.textMuted,
-    marginTop: 2,
-  },
-  routeMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.two,
-    borderTopWidth: 1,
-    borderTopColor: Monochrome.surfaceElevated,
-  },
-  metricItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flex: 1,
-  },
-  metricText: {
-    fontSize: 12,
-    color: Monochrome.textSecondary,
-  },
-  metricPills: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  pillDistance: {
-    fontSize: 11,
-    color: Monochrome.textSecondary,
-    backgroundColor: Monochrome.surfaceElevated,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    fontWeight: '600',
-  },
-  pillDuration: {
-    fontSize: 11,
-    color: Monochrome.textSecondary,
-    backgroundColor: Monochrome.surfaceElevated,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    fontWeight: '600',
-  },
-  nearbyGroup: {
-    gap: Spacing.two,
-  },
-  cardList: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 16,
-    paddingHorizontal: Spacing.four,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  busRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
-    gap: Spacing.three,
-  },
-  stopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
-    gap: Spacing.three,
-  },
-  rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: Monochrome.surfaceElevated,
-  },
-  busIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Monochrome.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  busInfo: {
-    flex: 1,
-  },
-  busNumber: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  busRouteName: {
-    fontSize: 12,
-    color: Monochrome.textSecondary,
-    marginTop: 2,
-  },
-  busCompany: {
-    fontSize: 11,
-    color: Monochrome.textMuted,
-    marginTop: 1,
-  },
-  busLiveRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  speedText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  liveIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Monochrome.textPrimary,
-  },
-  liveText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  staleDot: {
-    backgroundColor: Monochrome.textMuted,
-  },
-  staleText: {
-    color: Monochrome.textMuted,
-  },
-  stopIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Monochrome.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stopInfo: {
-    flex: 1,
-  },
-  stopName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Monochrome.textPrimary,
-  },
-  stopCode: {
-    fontSize: 11,
-    color: Monochrome.textMuted,
-    marginTop: 2,
-  },
-  stopDistance: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Monochrome.textSecondary,
-  },
-  companyCard: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 16,
-    padding: Spacing.four,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    gap: Spacing.two,
-  },
-  compHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  compIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Monochrome.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compInfo: {
-    flex: 1,
-  },
-  compName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  compCode: {
-    fontSize: 12,
-    color: Monochrome.textMuted,
-    marginTop: 2,
-  },
-  statusTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  statusActive: {
-    backgroundColor: Monochrome.surfaceElevated,
-  },
-  statusInactive: {
-    backgroundColor: Monochrome.surfaceSecondary,
-  },
-  statusTagText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  compDetails: {
-    gap: 4,
-    marginTop: 4,
-  },
-  compRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  compDetailText: {
-    fontSize: 12,
-    color: Monochrome.textSecondary,
-  },
-  fareCard: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 14,
-    padding: Spacing.four,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    gap: 6,
-  },
-  fareHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  fareTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  farePill: {
-    backgroundColor: Monochrome.surfaceElevated,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  farePillText: {
-    fontSize: 10,
-    color: Monochrome.textSecondary,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  fareDesc: {
-    fontSize: 13,
-    color: Monochrome.textSecondary,
-  },
-  emptyCard: {
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderRadius: 16,
-    padding: Spacing.five,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    gap: 6,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Monochrome.textPrimary,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: Monochrome.textMuted,
-    textAlign: 'center',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.85)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: Monochrome.surfacePrimary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    maxHeight: '80%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.three,
-  },
-  modalRouteCode: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Monochrome.textMuted,
-  },
-  modalRouteName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Monochrome.textPrimary,
-    marginTop: 2,
-  },
-  stopsHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Monochrome.textSecondary,
-    marginBottom: Spacing.two,
-  },
-  departureLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-  },
-  departureList: {
-    gap: Spacing.two,
-    marginBottom: Spacing.three,
-  },
-  departureRow: {
-    padding: Spacing.two,
-    borderRadius: 8,
-    backgroundColor: Monochrome.surfaceSecondary,
-  },
-  departureTime: {
-    color: Monochrome.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  departureMeta: {
-    marginTop: 2,
-    color: Monochrome.textMuted,
-    fontSize: 11,
-  },
-  departureEmpty: {
-    marginBottom: Spacing.three,
-    color: Monochrome.textMuted,
-    fontSize: 12,
-  },
-  departureError: {
-    marginBottom: Spacing.three,
-    color: Monochrome.textSecondary,
-    fontSize: 12,
-  },
-  stopsList: {
-    marginTop: Spacing.two,
-  },
-  stopTimelineItem: {
-    flexDirection: 'row',
-    minHeight: 48,
-  },
-  timelineLeft: {
-    width: 24,
-    alignItems: 'center',
-  },
-  timelineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Monochrome.textPrimary,
-    marginTop: 4,
-  },
-  dotStart: {
-    backgroundColor: Monochrome.textPrimary,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  dotEnd: {
-    backgroundColor: Monochrome.textSecondary,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  timelineLine: {
-    width: 1.5,
-    flex: 1,
-    backgroundColor: Monochrome.border,
-    marginVertical: 2,
-  },
-  timelineContent: {
-    flex: 1,
-    paddingLeft: Spacing.two,
-    paddingBottom: Spacing.three,
-  },
-  timelineStopName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Monochrome.textPrimary,
-  },
-  timelineSequence: {
-    fontSize: 11,
-    color: Monochrome.textMuted,
-    marginTop: 1,
-  },
-});
+function createStyles(theme: ReturnType<typeof useTheme>) {
+  const { tokens } = theme;
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: tokens.background,
+    },
+    controlsWrap: {
+      paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.three,
+      paddingBottom: Spacing.two,
+      gap: Spacing.two + 2,
+      backgroundColor: tokens.background,
+    },
+    searchBarWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: tokens.surfacePrimary,
+      borderRadius: Radius.medium,
+      paddingHorizontal: Spacing.three,
+      height: 44,
+      gap: Spacing.two,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textPrimary,
+    },
+    segmentBar: {
+      flexDirection: 'row',
+      backgroundColor: tokens.surfaceSecondary,
+      borderRadius: Radius.medium,
+      padding: 3,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 7,
+      alignItems: 'center',
+      borderRadius: Radius.small,
+    },
+    segmentBtnActive: {
+      backgroundColor: tokens.surfacePrimary,
+    },
+    segmentText: {
+      fontSize: 13,
+      fontFamily: FontFamilies.medium,
+      color: tokens.textSecondary,
+    },
+    segmentTextActive: {
+      color: tokens.textPrimary,
+      fontFamily: FontFamilies.semiBold,
+    },
+    scrollContent: {
+      paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.two,
+      gap: Spacing.four,
+    },
+    exploreQuickActions: {
+      flexDirection: 'row',
+      gap: Spacing.two + 2,
+    },
+    quickActionPrimary: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: tokens.actionPrimary,
+      borderRadius: Radius.medium,
+      minHeight: 44,
+      paddingHorizontal: Spacing.three,
+      gap: Spacing.two,
+    },
+    quickActionPrimaryText: {
+      color: tokens.actionPrimaryText,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    quickActionSecondary: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: tokens.surfacePrimary,
+      borderColor: tokens.border,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: Radius.medium,
+      minHeight: 44,
+      paddingHorizontal: Spacing.three,
+      gap: Spacing.two,
+    },
+    quickActionSecondaryText: {
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    sectionContainer: {
+      gap: Spacing.four,
+    },
+    groupedSurface: {
+      backgroundColor: tokens.surfacePrimary,
+      borderRadius: Radius.large,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      overflow: 'hidden',
+    },
+    panelHeader: {
+      paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.three,
+      paddingBottom: Spacing.one,
+    },
+    panelTitle: {
+      color: tokens.textPrimary,
+      fontSize: 15,
+      fontFamily: FontFamilies.bold,
+    },
+    noticePad: {
+      paddingHorizontal: Spacing.four,
+      paddingBottom: Spacing.three,
+    },
+    serviceNoticeItem: {
+      paddingHorizontal: Spacing.four,
+      paddingVertical: Spacing.three,
+      gap: 4,
+    },
+    serviceNoticeTitleRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    serviceNoticeTitle: {
+      flex: 1,
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    serviceNoticeText: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      lineHeight: 18,
+    },
+    serviceNoticeMeta: {
+      color: tokens.textMuted,
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+    },
+    plannerPanel: {
+      backgroundColor: tokens.surfacePrimary,
+      borderRadius: Radius.large,
+      padding: Spacing.four,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      gap: Spacing.three,
+    },
+    plannerSearchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    plannerInput: {
+      flex: 1,
+      minHeight: 44,
+      paddingHorizontal: Spacing.three,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      color: tokens.textPrimary,
+      backgroundColor: tokens.surfaceSecondary,
+      fontSize: 14,
+      fontFamily: FontFamilies.regular,
+    },
+    plannerSearchButton: {
+      paddingHorizontal: Spacing.three,
+      minHeight: 44,
+      justifyContent: 'center',
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+    },
+    plannerSearchButtonText: {
+      color: tokens.textPrimary,
+      fontFamily: FontFamilies.semiBold,
+      fontSize: 13,
+    },
+    stopSuggestionList: {
+      borderRadius: Radius.medium,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+      overflow: 'hidden',
+    },
+    plannerStopOption: {
+      paddingVertical: Spacing.two + 2,
+      paddingHorizontal: Spacing.three,
+    },
+    plannerStopText: {
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.medium,
+    },
+    plannerHint: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+    },
+    recentSearches: {
+      gap: Spacing.two,
+    },
+    recentSearchesHeading: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.semiBold,
+    },
+    recentSearchRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: Spacing.two,
+      paddingVertical: Spacing.two + 2,
+      paddingHorizontal: Spacing.three,
+    },
+    recentSearchText: {
+      flex: 1,
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.medium,
+    },
+    recentSearchDate: {
+      color: tokens.textMuted,
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+    },
+    journeyOption: {
+      padding: Spacing.three,
+      gap: 2,
+    },
+    journeyOptionName: {
+      color: tokens.textPrimary,
+      fontSize: 14,
+      fontFamily: FontFamilies.semiBold,
+    },
+    journeyOptionMeta: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+    },
+    routesHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    filterPill: {
+      paddingHorizontal: Spacing.three,
+      paddingVertical: 6,
+      borderRadius: Radius.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfacePrimary,
+    },
+    filterPillActive: {
+      backgroundColor: tokens.brandTint,
+      borderColor: tokens.actionPrimary,
+    },
+    filterPillText: {
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.semiBold,
+    },
+    filterPillTextActive: {
+      color: tokens.actionPrimary,
+    },
+    routeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.four,
+      paddingVertical: Spacing.three,
+      gap: Spacing.three,
+    },
+    routeOpenButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.three,
+    },
+    favoriteButton: {
+      padding: 4,
+    },
+    routeCodeBadge: {
+      backgroundColor: tokens.brandTint,
+      paddingHorizontal: Spacing.two,
+      paddingVertical: 4,
+      borderRadius: Radius.xs,
+      minWidth: 44,
+      alignItems: 'center',
+    },
+    routeCodeText: {
+      fontSize: 12,
+      fontFamily: FontFamilies.bold,
+      color: tokens.actionPrimary,
+    },
+    routeTitleGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    routeName: {
+      fontSize: 14,
+      fontFamily: FontFamilies.semiBold,
+      color: tokens.textPrimary,
+    },
+    routeCompany: {
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textSecondary,
+    },
+    routeMetaLine: {
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textMuted,
+    },
+    nearbyGroup: {
+      gap: Spacing.two,
+    },
+    busRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.four,
+      paddingVertical: Spacing.three,
+      gap: Spacing.three,
+    },
+    stopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.four,
+      paddingVertical: Spacing.three,
+      gap: Spacing.three,
+    },
+    rowDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.border,
+    },
+    busIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: Radius.medium,
+      backgroundColor: tokens.brandTint,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    busInfo: {
+      flex: 1,
+      gap: 1,
+    },
+    busNumber: {
+      fontSize: 14,
+      fontFamily: FontFamilies.bold,
+      color: tokens.textPrimary,
+    },
+    busRouteName: {
+      fontSize: 12,
+      fontFamily: FontFamilies.medium,
+      color: tokens.textSecondary,
+    },
+    busCompany: {
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textMuted,
+    },
+    stopIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: Radius.medium,
+      backgroundColor: tokens.surfaceSecondary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stopInfo: {
+      flex: 1,
+      gap: 1,
+    },
+    stopName: {
+      fontSize: 14,
+      fontFamily: FontFamilies.semiBold,
+      color: tokens.textPrimary,
+    },
+    stopCode: {
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textMuted,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.45)',
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: tokens.surfacePrimary,
+      borderTopLeftRadius: Radius.sheet,
+      borderTopRightRadius: Radius.sheet,
+      paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.three,
+      maxHeight: '82%',
+    },
+    modalHandle: {
+      alignSelf: 'center',
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tokens.border,
+      marginBottom: Spacing.three,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: Spacing.three,
+      gap: Spacing.three,
+    },
+    modalTitleWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    modalRouteCode: {
+      fontSize: 12,
+      fontFamily: FontFamilies.bold,
+      color: tokens.actionPrimary,
+    },
+    modalRouteName: {
+      fontSize: 18,
+      fontFamily: FontFamilies.bold,
+      color: tokens.textPrimary,
+    },
+    stopsHeading: {
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+      color: tokens.textSecondary,
+      marginBottom: Spacing.two,
+    },
+    departureLoading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+      paddingVertical: Spacing.two,
+      marginBottom: Spacing.two,
+    },
+    departureBannerWrap: {
+      marginBottom: Spacing.three,
+    },
+    loadingBox: {
+      padding: Spacing.five,
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    loadingText: {
+      fontSize: 13,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textSecondary,
+    },
+    departureList: {
+      borderRadius: Radius.medium,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
+      backgroundColor: tokens.surfaceSecondary,
+      marginBottom: Spacing.four,
+      overflow: 'hidden',
+    },
+    departureRow: {
+      paddingVertical: Spacing.two + 2,
+      paddingHorizontal: Spacing.three,
+    },
+    departureTime: {
+      color: tokens.textPrimary,
+      fontSize: 13,
+      fontFamily: FontFamilies.semiBold,
+    },
+    departureMeta: {
+      marginTop: 2,
+      color: tokens.textSecondary,
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+    },
+    departureEmpty: {
+      marginBottom: Spacing.four,
+      color: tokens.textSecondary,
+      fontSize: 12,
+      fontFamily: FontFamilies.regular,
+    },
+    stopsList: {
+      marginTop: Spacing.one,
+    },
+    stopTimelineItem: {
+      flexDirection: 'row',
+      minHeight: 46,
+    },
+    timelineLeft: {
+      width: 24,
+      alignItems: 'center',
+    },
+    timelineDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: tokens.textMuted,
+      marginTop: 5,
+    },
+    dotStart: {
+      backgroundColor: tokens.actionPrimary,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    dotEnd: {
+      backgroundColor: tokens.textPrimary,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    timelineLine: {
+      width: 1.5,
+      flex: 1,
+      backgroundColor: tokens.border,
+      marginVertical: 2,
+    },
+    timelineContent: {
+      flex: 1,
+      paddingLeft: Spacing.two,
+      paddingBottom: Spacing.three,
+    },
+    timelineStopName: {
+      fontSize: 14,
+      fontFamily: FontFamilies.semiBold,
+      color: tokens.textPrimary,
+    },
+    timelineSequence: {
+      fontSize: 11,
+      fontFamily: FontFamilies.regular,
+      color: tokens.textMuted,
+      marginTop: 1,
+    },
+  });
+}

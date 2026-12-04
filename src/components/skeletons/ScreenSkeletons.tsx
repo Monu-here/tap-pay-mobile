@@ -14,22 +14,22 @@ export function DashboardSkeleton() {
   return (
     <View style={styles.screen}>
       <SkeletonCard style={styles.balanceCard}>
-        <SkeletonBox width={112} height={12} />
-        <SkeletonBox width="64%" height={30} />
+        <SkeletonBox width={116} height={12} />
+        <SkeletonBox width="58%" height={32} />
         <View style={styles.row}>
-          <SkeletonBox width="42%" height={12} />
-          <SkeletonBox width={88} height={36} borderRadius={Radius.medium} />
+          <SkeletonBox width="48%" height={44} borderRadius={Radius.medium} />
+          <SkeletonBox width="48%" height={44} borderRadius={Radius.medium} />
         </View>
       </SkeletonCard>
       <View style={styles.quickActions}>
         {[0, 1, 2, 3].map((item) => (
-          <SkeletonCard key={item} style={styles.quickAction}>
-            <SkeletonCircle size={38} />
-            <SkeletonBox width="72%" height={12} />
-          </SkeletonCard>
+          <View key={item} style={styles.quickAction}>
+            <SkeletonCircle size={44} />
+            <SkeletonBox width={54} height={11} />
+          </View>
         ))}
       </View>
-      <SkeletonBox width={150} height={18} />
+      <SkeletonBox width={140} height={16} />
       <SkeletonList count={3} />
     </View>
   );
@@ -234,14 +234,14 @@ const styles = StyleSheet.create({
   },
   quickActions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: Spacing.two,
+    paddingVertical: Spacing.one,
   },
   quickAction: {
-    width: '48%',
-    minHeight: 92,
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   passCard: {
     padding: Spacing.four,

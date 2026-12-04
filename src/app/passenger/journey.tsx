@@ -1,24 +1,10 @@
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
-import { Monochrome, Spacing } from '@/constants/theme';
-import {
-  getCurrentTransitJourney,
-  getRouteStops,
-  boardTransitJourney,
-  previewTransitExit,
-  payTransitExit,
-  type ExitFarePreview,
-  type PassengerJourney,
-  type StopInfo,
-  type TransitFareTicket,
-} from '@/features/passenger/services/passengerApi';
-import { createIdempotencyKey } from '@/features/auth/services/apiClient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,8 +12,29 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Radius, TouchTargets } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { createIdempotencyKey } from '@/features/auth/services/apiClient';
+import {
+  boardTransitJourney,
+  getCurrentTransitJourney,
+  getRouteStops,
+  payTransitExit,
+  previewTransitExit,
+  type ExitFarePreview,
+  type PassengerJourney,
+  type StopInfo,
+  type TransitFareTicket,
+} from '@/features/passenger/services/passengerApi';
+import { useTheme } from '@/hooks/use-theme';
+
 export default function PassengerJourneyScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [journey, setJourney] = useState<PassengerJourney | null>(null);
   const [stops, setStops] = useState<StopInfo[]>([]);
@@ -87,13 +94,17 @@ export default function PassengerJourneyScreen() {
       }
       setSelectedSequence(sequence);
       setPreview(result.data.fare_due);
-      setJourney((current) => current ? {
-        ...current,
-        status: 'payment_due',
-        fare_due_minor: result.data.fare_due.fare.amount_minor,
-        exit_stop: result.data.fare_due.exit_stop.name,
-        exited_at: new Date().toISOString(),
-      } : current);
+      setJourney((current) =>
+        current
+          ? {
+              ...current,
+              status: 'payment_due',
+              fare_due_minor: result.data.fare_due.fare.amount_minor,
+              exit_stop: result.data.fare_due.exit_stop.name,
+              exited_at: new Date().toISOString(),
+            }
+          : current,
+      );
     } finally {
       setBusy(false);
     }
@@ -121,105 +132,159 @@ export default function PassengerJourneyScreen() {
   const canChooseExit = journey?.status === 'in_progress' && journey.exit_stop == null;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
-        <AppBackButton />
-        <AppText style={styles.title}>My bus journey</AppText>
-        <View style={{ width: 40 }} />
-      </View>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <AppScreenHeader title="Bus Journey" subtitle="Board now, pay at exit" />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         {ticket ? (
-          <View style={styles.card}>
-            <AppText style={styles.heading}>Fare paid · Ticket issued</AppText>
-            <AppText style={styles.route}>{ticket.route_name || 'Bus journey'} · Bus {ticket.bus_number || '—'}</AppText>
-            <AppText style={styles.detail}>{ticket.boarding_stop || 'Boarding stop'} → {ticket.exit_stop || 'Exit stop'}</AppText>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+            ]}
+          >
+            <AppText style={[styles.heading, { color: theme.text }]}>
+              Fare paid · Ticket issued
+            </AppText>
+            <AppText style={[styles.route, { color: theme.text }]}>
+              {ticket.route_name || 'Bus journey'} · Bus {ticket.bus_number || '—'}
+            </AppText>
+            <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+              {ticket.boarding_stop || 'Boarding stop'} → {ticket.exit_stop || 'Exit stop'}
+            </AppText>
             {ticket.fare_breakdown ? (
-              <AppText style={styles.detail}>
+              <AppText style={[styles.detail, { color: theme.textSecondary }]}>
                 Regular Rs. {(ticket.fare_breakdown.regular_fare_minor / 100).toFixed(2)}
                 {ticket.fare_breakdown.discount_minor > 0
                   ? ` · Discount Rs. ${(ticket.fare_breakdown.discount_minor / 100).toFixed(2)}`
                   : ''}
               </AppText>
             ) : null}
-            <AppText style={styles.amount}>{ticket.fare_formatted}</AppText>
-            <AppText style={styles.detail}>Ticket {ticket.ticket_number}</AppText>
-            <Pressable style={styles.primaryButton} onPress={() => router.replace('/(tabs)/history' as never)}>
-              <AppText style={styles.primaryText}>View travel history</AppText>
-            </Pressable>
+            <AppText style={[styles.amount, { color: theme.text }]}>{ticket.fare_formatted}</AppText>
+            <AppText style={[styles.detail, { color: theme.textMuted }]}>
+              Ticket {ticket.ticket_number}
+            </AppText>
+            <PrimaryButton
+              label="View Travel History"
+              onPress={() => router.replace('/(tabs)/history' as never)}
+            />
           </View>
         ) : journey ? (
-          <View style={styles.card}>
-            <AppText style={styles.heading}>{journey.status === 'payment_due' ? 'Fare due' : 'Journey in progress'}</AppText>
-            <AppText style={styles.route}>{journey.route_name || 'Bus journey'} · Bus {journey.bus_number || '—'}</AppText>
-            <AppText style={styles.detail}>Boarded at {journey.boarding_stop || 'your selected stop'}</AppText>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+            ]}
+          >
+            <AppText style={[styles.heading, { color: theme.text }]}>
+              {journey.status === 'payment_due' ? 'Fare due' : 'Journey in progress'}
+            </AppText>
+            <AppText style={[styles.route, { color: theme.text }]}>
+              {journey.route_name || 'Bus journey'} · Bus {journey.bus_number || '—'}
+            </AppText>
+            <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+              Boarded at {journey.boarding_stop || 'your selected stop'}
+            </AppText>
 
             {canChooseExit ? (
-              <>
-                <AppText style={styles.sectionTitle}>Select your exit stop</AppText>
-                {stops.filter((stop) => stop.sequence > boardingSequence).map((stop) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={`${stop.id}-${stop.sequence}`}
-                    onPress={() => void previewExit(stop.sequence)}
-                    disabled={busy}
-                    style={[styles.stopButton, selectedSequence === stop.sequence && styles.stopSelected]}
-                  >
-                    <AppText style={styles.stopName}>{stop.name}</AppText>
-                    <AppText style={styles.stopSequence}>Stop {stop.sequence}</AppText>
-                  </Pressable>
-                ))}
-              </>
+              <View style={styles.stopList}>
+                <AppText style={[styles.sectionTitle, { color: theme.text }]}>
+                  Select your exit stop
+                </AppText>
+                {stops
+                  .filter((stop) => stop.sequence > boardingSequence)
+                  .map((stop) => {
+                    const selected = selectedSequence === stop.sequence;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        key={`${stop.id}-${stop.sequence}`}
+                        onPress={() => void previewExit(stop.sequence)}
+                        disabled={busy}
+                        style={[
+                          styles.stopButton,
+                          {
+                            backgroundColor: selected ? theme.brandSoft : theme.surfaceSecondary,
+                            borderColor: selected ? theme.actionPrimary : theme.border,
+                          },
+                        ]}
+                      >
+                        <AppText style={[styles.stopName, { color: theme.text }]}>
+                          {stop.name}
+                        </AppText>
+                        <AppText style={[styles.stopSequence, { color: theme.textMuted }]}>
+                          Stop {stop.sequence}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+              </View>
             ) : null}
 
             {preview || journey.status === 'payment_due' ? (
               <View style={styles.dueBox}>
-                <AppText style={styles.sectionTitle}>Fare breakdown</AppText>
+                <AppText style={[styles.sectionTitle, { color: theme.text }]}>
+                  Fare breakdown
+                </AppText>
                 {preview ? (
                   <>
-                    <AppText style={styles.detail}>
-                      {preview.boarding_stop.name || 'Boarding point'} → {preview.exit_stop.name || 'Exit point'}
+                    <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+                      {preview.boarding_stop.name || 'Boarding point'} →{' '}
+                      {preview.exit_stop.name || 'Exit point'}
                     </AppText>
-                    <AppText style={styles.detail}>
+                    <AppText style={[styles.detail, { color: theme.textMuted }]}>
                       {preview.company_name || 'Transport company'} · Bus {preview.bus_number}
                     </AppText>
                     <View style={styles.fareRow}>
-                      <AppText style={styles.detail}>Regular fare</AppText>
-                      <AppText style={styles.detail}>
+                      <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+                        Regular fare
+                      </AppText>
+                      <AppText style={[styles.detail, { color: theme.text }]}>
                         Rs. {(preview.fare.regular_amount_minor / 100).toFixed(2)}
                       </AppText>
                     </View>
                     {preview.fare.concession ? (
                       <>
                         <View style={styles.fareRow}>
-                          <AppText style={styles.detail}>
-                            {preview.fare.concession.category === 'student' ? 'Student' : 'Senior citizen'} concession
-                            {' '}({preview.fare.concession.discount_percentage}%)
+                          <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+                            {preview.fare.concession.category === 'student'
+                              ? 'Student'
+                              : 'Senior citizen'}{' '}
+                            concession ({preview.fare.concession.discount_percentage}%)
                           </AppText>
-                          <AppText style={styles.discount}>
+                          <AppText style={[styles.discount, { color: theme.success }]}>
                             − Rs. {(preview.fare.discount_minor / 100).toFixed(2)}
                           </AppText>
                         </View>
-                        <AppText style={styles.detail}>
+                        <AppText style={[styles.detail, { color: theme.textMuted }]}>
                           Policy version {preview.fare.concession.policy_version}
                         </AppText>
                       </>
                     ) : (
-                      <Pressable accessibilityRole="button" onPress={() => router.push('/portal/concession' as never)}>
-                        <AppText style={styles.applyConcession}>Apply for a travel concession</AppText>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => router.push('/portal/concession' as never)}
+                      >
+                        <AppText style={[styles.applyConcession, { color: theme.actionPrimary }]}>
+                          Apply for a travel concession
+                        </AppText>
                       </Pressable>
                     )}
                   </>
                 ) : null}
-                <AppText style={styles.sectionTitle}>Final payable amount</AppText>
-                <AppText style={styles.amount}>
-                  {preview?.fare.amount_formatted || `Rs. ${((journey.fare_due_minor || 0) / 100).toFixed(2)}`}
+
+                <AppText style={[styles.sectionTitle, { color: theme.text }]}>
+                  Final payable amount
+                </AppText>
+                <AppText style={[styles.amount, { color: theme.text }]}>
+                  {preview?.fare.amount_formatted ||
+                    `Rs. ${((journey.fare_due_minor || 0) / 100).toFixed(2)}`}
                 </AppText>
                 <AppTextInput
                   accessibilityLabel="Four-digit MPIN"
@@ -228,26 +293,45 @@ export default function PassengerJourneyScreen() {
                   keyboardType="number-pad"
                   secureTextEntry
                   maxLength={4}
-                  placeholder="Enter MPIN"
-                  placeholderTextColor={Monochrome.textMuted}
-                  style={styles.mpinInput}
+                  placeholder="Enter 4-digit MPIN"
+                  placeholderTextColor={theme.textMuted}
+                  style={[
+                    styles.mpinInput,
+                    {
+                      borderColor: theme.border,
+                      backgroundColor: theme.surfaceSecondary,
+                      color: theme.text,
+                    },
+                  ]}
                 />
-                <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => void pay()} disabled={busy || mpin.length !== 4}>
-                  <AppText style={styles.primaryText}>{busy ? 'Processing…' : 'Pay fare and get ticket'}</AppText>
-                </Pressable>
+                <PrimaryButton
+                  label={busy ? 'Processing…' : 'Pay Fare & Get Ticket'}
+                  loading={busy}
+                  onPress={() => void pay()}
+                  disabled={busy || mpin.length !== 4}
+                />
               </View>
             ) : (
-              <AppText style={styles.detail}>Choose the stop where you exit to calculate and save your fare.</AppText>
+              <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+                Choose the stop where you exit to calculate your fare.
+              </AppText>
             )}
           </View>
         ) : (
-          <View style={styles.card}>
-            <AppText style={styles.heading}>Scan the driver QR to board</AppText>
-            <AppText style={styles.detail}>Your route-based fare is calculated at exit. No fare is charged when boarding.</AppText>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+            ]}
+          >
+            <AppText style={[styles.heading, { color: theme.text }]}>
+              Scan driver QR to board
+            </AppText>
+            <AppText style={[styles.detail, { color: theme.textSecondary }]}>
+              Your route-based fare is calculated when you select your exit stop.
+            </AppText>
             {!permission?.granted ? (
-              <Pressable style={styles.primaryButton} onPress={() => void requestPermission()}>
-                <AppText style={styles.primaryText}>Allow camera access</AppText>
-              </Pressable>
+              <PrimaryButton label="Allow Camera Access" onPress={() => void requestPermission()} />
             ) : (
               <View style={styles.camera}>
                 <CameraView
@@ -257,58 +341,58 @@ export default function PassengerJourneyScreen() {
                 />
               </View>
             )}
-            {busy ? <ActivityIndicator color={Monochrome.textPrimary} /> : null}
+            {busy ? <ActivityIndicator color={theme.actionPrimary} /> : null}
           </View>
         )}
-        {message ? <AppText style={styles.message}>{message}</AppText> : null}
+        {message ? <StatusBanner tone="error" message={message} /> : null}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Monochrome.background },
-  header: {
-    minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four, backgroundColor: Monochrome.surfacePrimary,
-    borderBottomWidth: 1, borderBottomColor: Monochrome.border,
-  },
-  backButton: {
-    width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 20, backgroundColor: Monochrome.surfaceSecondary,
-  },
-  title: { fontSize: 17, fontWeight: '800', color: Monochrome.textPrimary },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  container: { flex: 1 },
+  content: { padding: 20, gap: 16 },
   card: {
-    padding: Spacing.four, gap: Spacing.three, borderRadius: 16,
-    backgroundColor: Monochrome.surfacePrimary, borderWidth: 1, borderColor: Monochrome.border,
+    padding: 18,
+    gap: 12,
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  heading: { fontSize: 20, fontWeight: '800', color: Monochrome.textPrimary },
-  route: { fontSize: 15, fontWeight: '700', color: Monochrome.textPrimary },
-  detail: { fontSize: 13, lineHeight: 19, color: Monochrome.textSecondary },
-  sectionTitle: { marginTop: Spacing.two, fontSize: 14, fontWeight: '700', color: Monochrome.textPrimary },
+  heading: { fontFamily: FontFamilies.bold, fontSize: 18 },
+  route: { fontFamily: FontFamilies.semiBold, fontSize: 15 },
+  detail: { fontFamily: FontFamilies.regular, fontSize: 13, lineHeight: 19 },
+  sectionTitle: { marginTop: 6, fontFamily: FontFamilies.semiBold, fontSize: 14 },
+  stopList: { gap: 8 },
   stopButton: {
-    padding: Spacing.three, borderRadius: 10, borderWidth: 1, borderColor: Monochrome.border,
-    backgroundColor: Monochrome.surfaceSecondary, flexDirection: 'row', justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: Radius.medium,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  stopSelected: { borderColor: Monochrome.actionPrimary },
-  stopName: { fontSize: 14, fontWeight: '600', color: Monochrome.textPrimary },
-  stopSequence: { fontSize: 12, color: Monochrome.textSecondary },
-  dueBox: { marginTop: Spacing.two, gap: Spacing.two },
-  fareRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two },
-  discount: { fontSize: 13, fontWeight: '700', color: '#16803C' },
-  applyConcession: { color: Monochrome.actionPrimary, fontSize: 13, fontWeight: '700', paddingVertical: Spacing.one },
-  amount: { fontSize: 26, fontWeight: '800', color: Monochrome.textPrimary },
+  stopName: { fontFamily: FontFamilies.medium, fontSize: 14 },
+  stopSequence: { fontFamily: FontFamilies.regular, fontSize: 12 },
+  dueBox: { marginTop: 6, gap: 10 },
+  fareRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  discount: { fontFamily: FontFamilies.semiBold, fontSize: 13 },
+  applyConcession: { fontFamily: FontFamilies.semiBold, fontSize: 13, paddingVertical: 4 },
+  amount: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 26,
+    fontVariant: ['tabular-nums'],
+  },
   mpinInput: {
-    height: 48, borderRadius: 10, borderWidth: 1, borderColor: Monochrome.border,
-    backgroundColor: Monochrome.surfaceSecondary, paddingHorizontal: Spacing.three,
-    color: Monochrome.textPrimary, letterSpacing: 8, textAlign: 'center',
+    height: TouchTargets.input,
+    borderRadius: Radius.medium,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    letterSpacing: 8,
+    textAlign: 'center',
+    fontFamily: FontFamilies.bold,
+    fontSize: 18,
   },
-  primaryButton: {
-    minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
-    backgroundColor: Monochrome.actionPrimary, paddingHorizontal: Spacing.four,
-  },
-  primaryText: { color: Monochrome.surfacePrimary, fontSize: 14, fontWeight: '700' },
-  camera: { height: 380, overflow: 'hidden', borderRadius: 12, backgroundColor: '#111' },
-  message: { color: '#9b2c2c', fontSize: 13, lineHeight: 18 },
+  camera: { height: 340, overflow: 'hidden', borderRadius: Radius.medium, backgroundColor: '#111' },
 });

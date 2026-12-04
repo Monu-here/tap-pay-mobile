@@ -1,22 +1,24 @@
-import { AppText } from '@/components/typography/app-text';
-import { AppBackButton, type AppBackButtonProps } from '@/components/ui/app-back-button';
-import { IconSizes, Radius, ScreenLayout, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
   View,
-  type ReactNode,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/typography/app-text';
+import { AppBackButton, type AppBackButtonProps } from '@/components/ui/app-back-button';
+import { IconSizes, Radius, ScreenLayout, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 export type AppScreenHeaderProps = {
   title: string;
   subtitle?: string;
   backButton?: AppBackButtonProps;
+  showBack?: boolean;
   rightAction?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
@@ -25,6 +27,7 @@ export function AppScreenHeader({
   title,
   subtitle,
   backButton,
+  showBack = true,
   rightAction,
   style,
 }: AppScreenHeaderProps) {
@@ -36,13 +39,13 @@ export function AppScreenHeader({
         styles.container,
         {
           paddingTop: insets.top + Spacing.two,
-          backgroundColor: theme.background,
+          backgroundColor: theme.surfacePrimary,
           borderBottomColor: theme.border,
         },
         style,
       ]}
     >
-      <AppBackButton {...backButton} />
+      {showBack ? <AppBackButton {...backButton} /> : <View style={styles.actionSpacer} />}
       <View style={styles.titleContainer}>
         <AppText style={[styles.title, { color: theme.text }]} numberOfLines={1}>
           {title}
@@ -77,7 +80,7 @@ export function AppHeaderIconButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.iconButton,
-        { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+        { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
         pressed && styles.pressed,
       ]}
       hitSlop={6}
@@ -98,36 +101,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     paddingHorizontal: ScreenLayout.horizontalPadding,
-    paddingBottom: Spacing.three,
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   titleContainer: {
     flex: 1,
     minWidth: 0,
-    gap: Spacing.half,
+    gap: 2,
   },
   title: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
-    lineHeight: 26,
+    lineHeight: 24,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
   },
   actionSpacer: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
   },
   iconButton: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.medium,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.72,
   },
 });

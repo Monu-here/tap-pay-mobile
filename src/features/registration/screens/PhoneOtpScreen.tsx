@@ -65,7 +65,7 @@ export function PhoneOtpScreen() {
       changeLabel="Change Phone Number"
       devHint={MOCK_OTP_CODE_FOR_DISPLAY}
       otpInputRef={verification.inputRef}
-      footerNote="We verify your mobile number to protect your eYatra transit account and payments."
+      footerNote="We verify your mobile number to protect your Gantbya Pay transit account and payments."
     />
   );
 }

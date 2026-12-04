@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { AppText } from '@/components/typography/app-text';
-import { Palette, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { FontFamilies } from '@/constants/typography';
 import { getMe } from '@/features/auth/services/auth';
 import {
@@ -18,8 +19,10 @@ import {
   setPendingAuthMessage,
   setSession,
 } from '@/features/auth/session';
+import { useTheme } from '@/hooks/use-theme';
 
 export default function Index() {
+  const theme = useTheme();
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -49,7 +52,6 @@ export default function Index() {
       }
       if (!active) return;
 
-      // No token, or an expired one -> onboarding or login
       const { token } = getSession();
       if (!token || !isSessionValid()) {
         try {
@@ -77,7 +79,6 @@ export default function Index() {
           await routeUnauthenticated();
           return;
         }
-        // Token stays stored; route according to stored role.
         const target = getRoleDashboardPath(getUserRole(getSession().user));
         router.replace(target as any);
       } catch {
@@ -97,8 +98,17 @@ export default function Index() {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.logoCard}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <View
+        style={[
+          styles.logoCard,
+          {
+            backgroundColor: theme.surfacePrimary,
+            borderColor: theme.border,
+          },
+        ]}
+      >
         <Image
           source={require('@/assets/images/eyatra-logo.png')}
           style={styles.logo}
@@ -106,10 +116,12 @@ export default function Index() {
         />
       </View>
       <View style={styles.textGroup}>
-        <AppText style={styles.brand}>eYatra</AppText>
-        <AppText style={styles.tagline}>Smart Transit &amp; Bus Pay</AppText>
+        <AppText style={[styles.brand, { color: theme.text }]}>Gantbya Pay</AppText>
+        <AppText style={[styles.tagline, { color: theme.textSecondary }]}>
+          Public Transit &amp; Digital Wallet
+        </AppText>
       </View>
-      <ActivityIndicator size="small" color={Palette.crimsonRed} style={styles.spinner} />
+      <ActivityIndicator size="small" color={theme.actionPrimary} style={styles.spinner} />
     </View>
   );
 }
@@ -119,42 +131,32 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.prussianNavy,
     gap: Spacing.three,
   },
   logoCard: {
-    width: 90,
-    height: 90,
-    borderRadius: 24,
-    backgroundColor: Palette.white,
+    width: 80,
+    height: 80,
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 8,
   },
   logo: {
-    width: 76,
-    height: 76,
+    width: 64,
+    height: 64,
   },
   textGroup: {
     alignItems: 'center',
     gap: 4,
   },
   brand: {
-    color: Palette.warmCream,
-    fontFamily: FontFamilies.extraBold,
-    fontSize: 26,
-    letterSpacing: -0.5,
+    fontFamily: FontFamilies.bold,
+    fontSize: 24,
+    letterSpacing: -0.4,
   },
   tagline: {
-    color: Palette.slateBlue,
     fontFamily: FontFamilies.medium,
     fontSize: 13,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
   },
   spinner: {
     marginTop: 8,
