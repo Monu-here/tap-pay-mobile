@@ -1,7 +1,12 @@
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { login as L, t } from '@/constants/strings';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Image,
   Keyboard,
@@ -16,14 +21,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { PrimaryButton } from '@/components/ui/primary-button';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { login as L, t } from '@/constants/strings';
-import { IconSizes, Radius, Spacing, TouchTargets } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
-
 import { getDeviceName, login } from '../services/auth';
 import {
   clearSession,
@@ -34,7 +31,6 @@ import {
 } from '../session';
 
 type SymbolName = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
-type InputInstance = ComponentRef<typeof TextInput>;
 
 type LoginTextFieldProps = TextInputProps & {
   label: string;
@@ -42,7 +38,7 @@ type LoginTextFieldProps = TextInputProps & {
   error?: string | null;
   trailing?: ReactNode;
   onSubmit?: () => void;
-  inputRef?: Ref<InputInstance>;
+  inputRef?: Ref<TextInput>;
 };
 
 function LoginTextField({
@@ -66,23 +62,19 @@ function LoginTextField({
         style={[
           styles.fieldInputContainer,
           {
-            backgroundColor: theme.surfacePrimary,
-            borderColor: hasError
-              ? theme.error
-              : isFocused
-                ? theme.actionPrimary
-                : theme.border,
+            backgroundColor: theme.surfaceSecondary,
+            borderColor: hasError ? theme.error : isFocused ? theme.actionPrimary : theme.border,
           },
         ]}
       >
         <SymbolView
           name={icon}
-          size={IconSizes.small}
-          tintColor={hasError ? theme.error : isFocused ? theme.actionPrimary : theme.textMuted}
+          size={18}
+          tintColor={hasError ? theme.error : isFocused ? theme.actionPrimary : theme.textSecondary}
         />
         <AppTextInput
           ref={inputRef}
-          placeholderTextColor={theme.textMuted}
+          placeholderTextColor={theme.textSecondary}
           style={[styles.fieldInput, { color: theme.text }, style]}
           onSubmitEditing={onSubmit}
           onFocus={() => setIsFocused(true)}
@@ -91,9 +83,9 @@ function LoginTextField({
         />
         {trailing}
       </View>
-      {hasError ? (
+      {hasError && (
         <AppText style={[styles.fieldError, { color: theme.error }]}>{error}</AppText>
-      ) : null}
+      )}
     </View>
   );
 }
@@ -112,7 +104,7 @@ export function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [generalError, setGeneralError] = useState<string | null>(() => consumePendingAuthMessage());
   const [cooldown, setCooldown] = useState(0);
-  const passwordInputRef = useRef<InputInstance>(null);
+  const passwordInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -127,6 +119,11 @@ export function LoginScreen() {
     }, 1000);
     return () => clearInterval(id);
   }, [cooldown]);
+
+  const dismissKeyboard = () => {
+    Keyboard.dismiss();
+    return false;
+  };
 
   const validate = (): boolean => {
     const trimmed = email.trim();
@@ -154,7 +151,7 @@ export function LoginScreen() {
         try {
           await clearSession();
         } catch {
-          // Keep login screen active
+          // Keep the login screen active
         }
         setGeneralError('Could not securely save your session. Please try signing in again.');
         return;
@@ -213,158 +210,170 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
+      <View
+        style={[
+          styles.container,
           {
+            backgroundColor: theme.background,
             paddingTop: insets.top + Spacing.four,
             paddingBottom: insets.bottom + Spacing.four,
+            paddingHorizontal: Spacing.four,
           },
         ]}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-        showsVerticalScrollIndicator={false}
+        onStartShouldSetResponder={dismissKeyboard}
       >
-        <View style={styles.brandHeader}>
+        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Streamlined Header with eYatra Logo and Name */}
+          <View style={styles.header}>
+            <View style={styles.brandRow}>
+              <Image
+                source={require('@/assets/images/eyatra-logo.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+              <AppText style={[styles.appName, { color: theme.text }]}>eYatra</AppText>
+            </View>
+            <AppText style={[styles.title, { color: theme.text }]}>Sign In</AppText>
+            <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {L.subtitle}
+            </AppText>
+          </View>
+
+          {/* Clean Form Card */}
           <View
             style={[
-              styles.logoBadge,
+              styles.card,
               {
-                backgroundColor: theme.surfacePrimary,
+                backgroundColor: theme.cardSurface,
                 borderColor: theme.border,
               },
             ]}
           >
-            <Image
-              source={require('@/assets/images/eyatra-logo.png')}
-              style={styles.logoImage}
-              resizeMode="contain"
-            />
+            <View style={styles.form}>
+              <LoginTextField
+                label={L.emailLabel}
+                value={email}
+                onChangeText={handleEmailChange}
+                placeholder={L.emailPlaceholder}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                error={fieldErrors.email}
+                icon={{ ios: 'envelope.fill', android: 'email', web: 'email' }}
+                onSubmit={() => passwordInputRef.current?.focus()}
+              />
+
+              <LoginTextField
+                label={L.passwordLabel}
+                value={password}
+                onChangeText={handlePasswordChange}
+                placeholder={L.passwordPlaceholder}
+                secureTextEntry={!isPasswordVisible}
+                textContentType="password"
+                autoCapitalize="none"
+                returnKeyType="go"
+                onSubmit={handleSubmit}
+                inputRef={passwordInputRef}
+                error={fieldErrors.password}
+                icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
+                trailing={
+                  <Pressable
+                    onPress={() => setIsPasswordVisible((visible) => !visible)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isPasswordVisible ? L.hidePassword : L.showPassword}
+                    hitSlop={10}
+                    style={styles.visibilityToggle}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: isPasswordVisible ? 'eye.slash.fill' : 'eye.fill',
+                        android: isPasswordVisible ? 'visibility_off' : 'visibility',
+                        web: isPasswordVisible ? 'visibility_off' : 'visibility',
+                      }}
+                      size={18}
+                      tintColor={theme.textSecondary}
+                    />
+                  </Pressable>
+                }
+              />
+
+              <View style={styles.forgotPasswordRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() =>
+                    router.push(
+                      email
+                        ? (`/forgot-password?email=${encodeURIComponent(email)}` as any)
+                        : '/forgot-password',
+                    )
+                  }
+                >
+                  <AppText style={[styles.forgotPasswordLink, { color: theme.actionPrimary }]}>
+                    Forgot Password?
+                  </AppText>
+                </Pressable>
+              </View>
+
+              {generalError && (
+                <View style={[styles.errorBanner, { backgroundColor: `${theme.error}15` }]}>
+                  <AppText style={[styles.generalError, { color: theme.error }]}>
+                    {generalError}
+                  </AppText>
+                </View>
+              )}
+
+              {cooldown > 0 && (
+                <AppText style={[styles.cooldownText, { color: theme.textSecondary }]}>
+                  {t(L.retryIn, { seconds: cooldown })}
+                </AppText>
+              )}
+            </View>
+
+            <View style={styles.actions}>
+              <PrimaryButton
+                label={isSubmitting ? L.loggingIn : L.loginCta}
+                onPress={handleSubmit}
+                disabled={isDisabled}
+                style={[
+                  styles.submitButton,
+                  { backgroundColor: theme.actionPrimary },
+                  isSubmitting && styles.buttonLoading,
+                ]}
+              />
+
+              <View style={styles.registerRow}>
+                <AppText style={[styles.registerPrompt, { color: theme.textSecondary }]}>
+                  {L.registerPrompt}
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => router.push('/register/personal-info')}
+                >
+                  <AppText style={[styles.registerLink, { color: theme.actionPrimary }]}>
+                    {L.registerCta}
+                  </AppText>
+                </Pressable>
+              </View>
+            </View>
           </View>
-          <View style={styles.brandCopy}>
-            <AppText style={[styles.appName, { color: theme.text }]}>Gantbya Pay</AppText>
-            <AppText style={[styles.appTagline, { color: theme.textMuted }]}>
-              Nepal Public Transit &amp; Wallet
-            </AppText>
-          </View>
-        </View>
-
-        <View style={styles.titleBlock}>
-          <AppText style={[styles.title, { color: theme.text }]}>Sign in</AppText>
-          <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-            {L.subtitle}
-          </AppText>
-        </View>
-
-        <View style={styles.form}>
-          <LoginTextField
-            label={L.emailLabel}
-            value={email}
-            onChangeText={handleEmailChange}
-            placeholder={L.emailPlaceholder}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            error={fieldErrors.email}
-            icon={{ ios: 'envelope', android: 'email', web: 'email' }}
-            onSubmit={() => passwordInputRef.current?.focus()}
-          />
-
-          <LoginTextField
-            label={L.passwordLabel}
-            value={password}
-            onChangeText={handlePasswordChange}
-            placeholder={L.passwordPlaceholder}
-            secureTextEntry={!isPasswordVisible}
-            textContentType="password"
-            autoCapitalize="none"
-            returnKeyType="go"
-            onSubmit={handleSubmit}
-            inputRef={passwordInputRef}
-            error={fieldErrors.password}
-            icon={{ ios: 'lock', android: 'lock', web: 'lock' }}
-            trailing={
-              <Pressable
-                onPress={() => setIsPasswordVisible((visible) => !visible)}
-                accessibilityRole="button"
-                accessibilityLabel={isPasswordVisible ? L.hidePassword : L.showPassword}
-                hitSlop={10}
-                style={styles.visibilityToggle}
-              >
-                <SymbolView
-                  name={{
-                    ios: isPasswordVisible ? 'eye.slash' : 'eye',
-                    android: isPasswordVisible ? 'visibility_off' : 'visibility',
-                    web: isPasswordVisible ? 'visibility_off' : 'visibility',
-                  }}
-                  size={IconSizes.medium}
-                  tintColor={theme.textMuted}
-                />
-              </Pressable>
-            }
-          />
-
-          <View style={styles.forgotPasswordRow}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() =>
-                router.push(
-                  email
-                    ? (`/forgot-password?email=${encodeURIComponent(email)}` as any)
-                    : '/forgot-password',
-                )
-              }
-            >
-              <AppText style={[styles.forgotPasswordLink, { color: theme.actionPrimary }]}>
-                Forgot password?
-              </AppText>
-            </Pressable>
-          </View>
-
-          {generalError ? (
-            <StatusBanner tone="error" message={generalError} />
-          ) : null}
-
-          {cooldown > 0 ? (
-            <AppText style={[styles.cooldownText, { color: theme.textSecondary }]}>
-              {t(L.retryIn, { seconds: cooldown })}
-            </AppText>
-          ) : null}
-        </View>
-
-        <View style={styles.actions}>
-          <PrimaryButton
-            label={isSubmitting ? L.loggingIn : L.loginCta}
-            loading={isSubmitting}
-            onPress={handleSubmit}
-            disabled={isDisabled}
-          />
-
-          <View style={styles.registerRow}>
-            <AppText style={[styles.registerPrompt, { color: theme.textSecondary }]}>
-              {L.registerPrompt}
-            </AppText>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => router.push('/register/personal-info')}
-            >
-              <AppText style={[styles.registerLink, { color: theme.actionPrimary }]}>
-                {L.registerCta}
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -373,119 +382,147 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  container: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    gap: 24,
+    gap: Spacing.four,
+    paddingVertical: Spacing.three,
   },
-  brandHeader: {
+  header: {
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingVertical: Spacing.two,
+  },
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  logoBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.two,
+    marginBottom: Spacing.two,
   },
   logoImage: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.small,
-  },
-  brandCopy: {
-    gap: 2,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
   },
   appName: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 18,
-    letterSpacing: -0.3,
-  },
-  appTagline: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 12,
-  },
-  titleBlock: {
-    gap: 4,
-  },
-  title: {
-    fontFamily: FontFamilies.bold,
     fontSize: 26,
-    lineHeight: 32,
+    fontWeight: '800',
     letterSpacing: -0.4,
   },
+  // Main Headings -> 800 (ExtraBold)
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  // Body text -> 400 (Regular)
   subtitle: {
-    fontFamily: FontFamilies.regular,
     fontSize: 14,
     lineHeight: 20,
+    fontWeight: '400',
+    textAlign: 'center',
+  },
+  card: {
+    borderRadius: 20,
+    padding: Spacing.four,
+    gap: Spacing.four,
+    borderWidth: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 2,
   },
   form: {
-    gap: 16,
+    gap: Spacing.three,
   },
   field: {
     gap: 6,
   },
+  // Small labels -> 500 (Medium)
   fieldLabel: {
-    fontFamily: FontFamilies.medium,
     fontSize: 13,
+    fontWeight: '500',
   },
   fieldInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: Radius.medium,
-    paddingHorizontal: 14,
-    height: TouchTargets.input,
+    gap: Spacing.two,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    height: 48,
   },
+  // Body text input -> 400 (Regular)
   fieldInput: {
     flex: 1,
     fontSize: 15,
+    fontWeight: '400',
     height: '100%',
   },
   visibilityToggle: {
-    width: 32,
-    height: 32,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fieldError: {
-    fontFamily: FontFamilies.medium,
     fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
   },
   forgotPasswordRow: {
     alignItems: 'flex-end',
+    marginTop: -2,
   },
+  // Subheadings/link -> 600 (SemiBold)
   forgotPasswordLink: {
-    fontFamily: FontFamilies.semiBold,
     fontSize: 13,
+    fontWeight: '600',
+  },
+  errorBanner: {
+    borderRadius: 10,
+    padding: Spacing.two,
+  },
+  generalError: {
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
   },
   cooldownText: {
-    fontFamily: FontFamilies.regular,
     fontSize: 13,
+    fontWeight: '400',
     textAlign: 'center',
   },
   actions: {
-    gap: 16,
-    marginTop: 4,
+    gap: Spacing.three,
+  },
+  submitButton: {
+    borderRadius: 12,
+    paddingVertical: 14,
+  },
+  buttonLoading: {
+    opacity: 0.7,
   },
   registerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 4,
+    gap: Spacing.one,
+    paddingTop: Spacing.one,
   },
   registerPrompt: {
-    fontFamily: FontFamilies.regular,
     fontSize: 14,
+    fontWeight: '400',
   },
+  // Buttons/CTA -> 700 (Bold)
   registerLink: {
-    fontFamily: FontFamilies.semiBold,
     fontSize: 14,
+    fontWeight: '700',
   },
 });

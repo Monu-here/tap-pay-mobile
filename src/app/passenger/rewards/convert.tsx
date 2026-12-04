@@ -1,25 +1,8 @@
-import { router, useFocusEffect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { AppText, AppTextInput } from '@/components/typography/app-text';
 import { RewardsSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { AppBackButton } from '@/components/ui/app-back-button';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { IconSizes, Radius, TouchTargets } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
+import { Palette, Spacing } from '@/constants/theme';
 import { createIdempotencyKey } from '@/features/auth/services/apiClient';
 import {
   convertRewardPoints,
@@ -28,6 +11,19 @@ import {
   type RewardsDashboard,
 } from '@/features/passenger/services/passengerApi';
 import { useTheme } from '@/hooks/use-theme';
+import { router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 
 function formatMinor(minor: bigint): string {
   const whole = (minor / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -69,22 +65,20 @@ export default function ConvertRewardsScreen() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadBalance();
-    }, [loadBalance]),
-  );
+  useFocusEffect(useCallback(() => {
+    void loadBalance();
+  }, [loadBalance]));
 
   const parsedPoints = /^\d+$/.test(pointsInput) ? Number(pointsInput) : 0;
   const pointAmountIsSafe = Number.isSafeInteger(parsedPoints);
   const maximum = dashboard?.maximum_conversion_points ?? 0;
   const isValid = Boolean(
-    dashboard &&
-      pointAmountIsSafe &&
-      parsedPoints >= dashboard.minimum_conversion_points &&
-      parsedPoints <= dashboard.available_points &&
-      (maximum === 0 || parsedPoints <= maximum) &&
-      dashboard.rewards_enabled,
+    dashboard
+    && pointAmountIsSafe
+    && parsedPoints >= dashboard.minimum_conversion_points
+    && parsedPoints <= dashboard.available_points
+    && (maximum === 0 || parsedPoints <= maximum)
+    && dashboard.rewards_enabled,
   );
 
   const walletCredit = useMemo(() => {
@@ -93,13 +87,12 @@ export default function ConvertRewardsScreen() {
   }, [dashboard, isValid, parsedPoints]);
 
   const remainingPoints = dashboard ? Math.max(0, dashboard.available_points - parsedPoints) : 0;
-  const conversionOptions = [50, 100, 500, 1000].filter(
-    (option) =>
-      dashboard &&
-      option >= dashboard.minimum_conversion_points &&
-      option <= dashboard.available_points &&
-      (maximum === 0 || option <= maximum),
-  );
+  const conversionOptions = [50, 100, 500, 1000].filter((option) => (
+    dashboard
+    && option >= dashboard.minimum_conversion_points
+    && option <= dashboard.available_points
+    && (maximum === 0 || option <= maximum)
+  ));
 
   const handlePointsChange = (value: string) => {
     if (!/^\d*$/.test(value)) return;
@@ -127,9 +120,7 @@ export default function ConvertRewardsScreen() {
       idempotencyKey.current = null;
       await loadBalance();
     } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : 'Your conversion could not be completed.',
-      );
+      setError(submitError instanceof Error ? submitError.message : 'Your conversion could not be completed.');
     } finally {
       setSubmitting(false);
     }
@@ -138,11 +129,16 @@ export default function ConvertRewardsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <AppScreenHeader
-        title="Convert to Wallet"
-        subtitle="Gantbya Pay rewards"
-        backButton={{ accessibilityLabel: 'Back to rewards', fallbackHref: '/passenger/rewards' }}
-      />
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.md, borderBottomColor: theme.border }]}>
+        <AppBackButton
+          accessibilityLabel="Back to rewards"
+          fallbackHref="/passenger/rewards"
+        />
+        <View style={styles.headerText}>
+          <AppText style={[styles.title, { color: theme.text }]}>Convert to Wallet</AppText>
+          <AppText style={{ color: theme.textSecondary }}>Use earned points for Tap & Pay wallet credit</AppText>
+        </View>
+      </View>
 
       {loading && !dashboard ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
@@ -155,35 +151,20 @@ export default function ConvertRewardsScreen() {
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
-          {error ? <StatusBanner tone="error" message={error} /> : null}
-
-          <View
-            style={[
-              styles.infoCard,
-              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-            ]}
-          >
-            <AppText style={[styles.label, { color: theme.textSecondary }]}>
-              Available points
-            </AppText>
-            <AppText style={[styles.available, { color: theme.text }]}>
-              {(dashboard?.available_points ?? 0).toLocaleString()}
-            </AppText>
-            <AppText style={[styles.meta, { color: theme.textSecondary }]}>
+          {error && <View style={[styles.errorBox, { backgroundColor: theme.surfacePrimary, borderColor: Palette.crimsonRed }]}><AppText style={{ color: theme.text }}>{error}</AppText></View>}
+          <View style={[styles.infoCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
+            <AppText style={[styles.label, { color: theme.textSecondary }]}>Available points</AppText>
+            <AppText style={[styles.available, { color: theme.text }]}>{(dashboard?.available_points ?? 0).toLocaleString()}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>
               Rate: {dashboard?.points_per_npr ?? 100} points = NPR 1.00
             </AppText>
-            <AppText style={[styles.meta, { color: theme.textMuted }]}>
+            <AppText style={{ color: theme.textSecondary }}>
               Minimum: {(dashboard?.minimum_conversion_points ?? 1).toLocaleString()} points
               {maximum > 0 ? ` · Maximum: ${maximum.toLocaleString()}` : ''}
             </AppText>
           </View>
 
-          <View
-            style={[
-              styles.inputCard,
-              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-            ]}
-          >
+          <View style={[styles.inputCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
             <AppText style={[styles.label, { color: theme.text }]}>Points to convert</AppText>
             <AppTextInput
               accessibilityLabel="Points to convert"
@@ -192,157 +173,73 @@ export default function ConvertRewardsScreen() {
               keyboardType="number-pad"
               placeholder="Enter points"
               placeholderTextColor={theme.textMuted}
-              style={[
-                styles.input,
-                {
-                  color: theme.text,
-                  borderColor: theme.border,
-                  backgroundColor: theme.surfaceSecondary,
-                },
-              ]}
+              style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
               maxLength={16}
             />
-            {conversionOptions.length > 0 ? (
+            {conversionOptions.length > 0 && (
               <View style={styles.options}>
-                {conversionOptions.map((option) => {
-                  const selected = pointsInput === String(option);
-                  return (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="button"
-                      onPress={() => handlePointsChange(String(option))}
-                      style={[
-                        styles.option,
-                        {
-                          borderColor: selected ? theme.actionPrimary : theme.border,
-                          backgroundColor: selected ? theme.brandSoft : theme.surfaceSecondary,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        style={[
-                          styles.optionText,
-                          { color: selected ? theme.brandText : theme.text },
-                        ]}
-                      >
-                        {option.toLocaleString()}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
+                {conversionOptions.map((option) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="button"
+                    onPress={() => handlePointsChange(String(option))}
+                    style={[styles.option, { borderColor: theme.border, backgroundColor: pointsInput === String(option) ? theme.surfaceElevated : theme.background }]}
+                  >
+                    <AppText style={{ color: theme.text }}>{option.toLocaleString()}</AppText>
+                  </Pressable>
+                ))}
               </View>
-            ) : null}
+            )}
           </View>
 
-          <View
-            style={[
-              styles.previewCard,
-              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.previewRow}>
-              <AppText style={[styles.meta, { color: theme.textSecondary }]}>Wallet credit</AppText>
-              <AppText style={[styles.previewValue, { color: theme.success }]}>
-                {walletCredit === null ? '—' : formatMinor(walletCredit)}
-              </AppText>
-            </View>
-            <View style={styles.previewRow}>
-              <AppText style={[styles.meta, { color: theme.textSecondary }]}>
-                Remaining points
-              </AppText>
-              <AppText style={[styles.previewValue, { color: theme.text }]}>
-                {isValid ? remainingPoints.toLocaleString() : '—'}
-              </AppText>
-            </View>
+          <View style={[styles.previewCard, { backgroundColor: theme.isDark ? '#002235' : '#FFF8EA', borderColor: theme.border }]}>
+            <View style={styles.previewRow}><AppText style={{ color: theme.textSecondary }}>Wallet credit</AppText><AppText style={[styles.previewValue, { color: '#1B8A5A' }]}>{walletCredit === null ? '—' : formatMinor(walletCredit)}</AppText></View>
+            <View style={styles.previewRow}><AppText style={{ color: theme.textSecondary }}>Remaining points</AppText><AppText style={[styles.previewValue, { color: theme.text }]}>{isValid ? remainingPoints.toLocaleString() : '—'}</AppText></View>
           </View>
 
           <PrimaryButton
-            label="Review Conversion"
+            label="Review conversion"
             disabled={!isValid || submitting}
             onPress={() => setConfirmVisible(true)}
+            style={styles.primaryButton}
           />
         </ScrollView>
       )}
 
-      <Modal
-        visible={confirmVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setConfirmVisible(false)}
-      >
+      <Modal visible={confirmVisible} transparent animationType="fade" onRequestClose={() => setConfirmVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: theme.surfacePrimary }]}>
-            <AppText style={[styles.modalTitle, { color: theme.text }]}>
-              Confirm conversion
+            <AppText style={[styles.modalTitle, { color: theme.text }]}>Confirm conversion</AppText>
+            <AppText style={{ color: theme.textSecondary, lineHeight: 22 }}>
+              Convert {parsedPoints.toLocaleString()} points at {dashboard?.points_per_npr} points per NPR 1 and credit {walletCredit === null ? '—' : formatMinor(walletCredit)} to your Tap & Pay wallet?
             </AppText>
-            <AppText style={[styles.modalBody, { color: theme.textSecondary }]}>
-              Convert {parsedPoints.toLocaleString()} points at {dashboard?.points_per_npr} points per
-              NPR 1 and credit {walletCredit === null ? '—' : formatMinor(walletCredit)} to your
-              Gantbya Pay wallet?
-            </AppText>
-            <AppText style={[styles.meta, { color: theme.textMuted }]}>
-              Points remaining: {remainingPoints.toLocaleString()}
-            </AppText>
-            <PrimaryButton
-              label={submitting ? 'Converting…' : 'Confirm Conversion'}
-              loading={submitting}
-              disabled={submitting}
-              onPress={() => void confirmConversion()}
-            />
-            <PrimaryButton
-              label="Cancel"
-              variant="ghost"
-              disabled={submitting}
-              onPress={() => setConfirmVisible(false)}
-            />
+            <AppText style={{ color: theme.textSecondary }}>Points remaining: {remainingPoints.toLocaleString()}</AppText>
+            <PrimaryButton label={submitting ? 'Converting…' : 'Confirm conversion'} disabled={submitting} onPress={() => void confirmConversion()} />
+            <Pressable accessibilityRole="button" disabled={submitting} onPress={() => setConfirmVisible(false)} style={styles.cancelButton}>
+              <AppText style={{ color: theme.textSecondary }}>Cancel</AppText>
+            </Pressable>
           </View>
         </View>
       </Modal>
 
-      <Modal
-        visible={receipt !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setReceipt(null)}
-      >
+      <Modal visible={receipt !== null} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: theme.surfacePrimary }]}>
-            <View style={[styles.successIcon, { backgroundColor: theme.actionPrimary }]}>
-              <SymbolView
-                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                size={IconSizes.large}
-                tintColor="#FFFFFF"
-              />
-            </View>
-            <AppText style={[styles.modalTitle, { color: theme.text, textAlign: 'center' }]}>
-              Conversion successful
+            <View style={styles.successIcon}><SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={28} tintColor="#FFFFFF" /></View>
+            <AppText style={[styles.modalTitle, { color: theme.text }]}>Conversion successful</AppText>
+            <AppText style={{ color: theme.textSecondary, textAlign: 'center' }}>
+              {receipt?.points_converted.toLocaleString()} points converted into {receipt?.wallet_credit_formatted}.
             </AppText>
-            <AppText style={[styles.modalBody, { color: theme.textSecondary, textAlign: 'center' }]}>
-              {receipt?.points_converted.toLocaleString()} points converted into{' '}
-              {receipt?.wallet_credit_formatted}.
-            </AppText>
-            <View style={[styles.receiptBox, { backgroundColor: theme.surfaceSecondary }]}>
-              <AppText style={[styles.meta, { color: theme.textSecondary }]}>
-                Remaining points
-              </AppText>
-              <AppText style={[styles.receiptAmount, { color: theme.text }]}>
-                {receipt?.points_balance_after.toLocaleString()}
-              </AppText>
-              <AppText style={[styles.meta, { color: theme.textSecondary }]}>Wallet balance</AppText>
+            <View style={[styles.receiptBox, { backgroundColor: theme.background }]}>
+              <AppText style={{ color: theme.textSecondary }}>Reward points remaining</AppText>
+              <AppText style={[styles.receiptAmount, { color: theme.text }]}>{receipt?.points_balance_after.toLocaleString()}</AppText>
+              <AppText style={{ color: theme.textSecondary }}>Wallet balance</AppText>
               <AppText style={[styles.receiptAmount, { color: theme.text }]}>
                 {receipt ? formatMinor(BigInt(receipt.wallet_balance_after_minor)) : '—'}
               </AppText>
-              <AppText style={[styles.refText, { color: theme.textMuted }]}>
-                Ref: {receipt?.conversion_reference}
-              </AppText>
+              <AppText style={{ color: theme.textMuted, fontSize: 11 }}>Ref: {receipt?.conversion_reference}</AppText>
             </View>
-            <PrimaryButton
-              label="Done"
-              onPress={() => {
-                setReceipt(null);
-                router.replace('/passenger/rewards');
-              }}
-            />
+            <PrimaryButton label="Done" onPress={() => { setReceipt(null); router.replace('/passenger/rewards'); }} />
           </View>
         </View>
       </Modal>
@@ -352,84 +249,29 @@ export default function ConvertRewardsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 20, gap: 16 },
-  infoCard: {
-    borderRadius: Radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    gap: 6,
-  },
-  label: { fontFamily: FontFamilies.medium, fontSize: 13 },
-  available: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 32,
-    fontVariant: ['tabular-nums'],
-    marginBottom: 2,
-  },
-  meta: { fontFamily: FontFamilies.regular, fontSize: 13 },
-  inputCard: {
-    borderRadius: Radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    gap: 12,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.medium,
-    paddingHorizontal: 14,
-    height: TouchTargets.input,
-    fontSize: 17,
-    fontFamily: FontFamilies.semiBold,
-    fontVariant: ['tabular-nums'],
-  },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1 },
+  backButton: { width: 40, height: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  headerText: { flex: 1, gap: 2 },
+  title: { fontSize: 22, fontWeight: '800' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 20, gap: 14 },
+  infoCard: { borderRadius: 18, borderWidth: 1, padding: 18, gap: 6 },
+  label: { fontSize: 14, fontWeight: '700' },
+  available: { fontSize: 34, fontWeight: '800', marginBottom: 4 },
+  inputCard: { borderRadius: 18, borderWidth: 1, padding: 18, gap: 12 },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 18 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: {
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  optionText: { fontFamily: FontFamilies.medium, fontSize: 13, fontVariant: ['tabular-nums'] },
-  previewCard: {
-    borderRadius: Radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
-    gap: 10,
-  },
+  option: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  previewCard: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
   previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  previewValue: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 17,
-    fontVariant: ['tabular-nums'],
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: { borderRadius: Radius.large, padding: 20, gap: 14 },
-  modalTitle: { fontFamily: FontFamilies.bold, fontSize: 18 },
-  modalBody: { fontFamily: FontFamilies.regular, fontSize: 14, lineHeight: 20 },
-  successIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  receiptBox: {
-    borderRadius: Radius.medium,
-    padding: 14,
-    alignItems: 'center',
-    gap: 4,
-  },
-  receiptAmount: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 19,
-    fontVariant: ['tabular-nums'],
-    marginBottom: 4,
-  },
-  refText: { fontFamily: FontFamilies.regular, fontSize: 11 },
+  previewValue: { fontSize: 18, fontWeight: '800' },
+  primaryButton: { marginTop: 4 },
+  errorBox: { borderWidth: 1, borderRadius: 12, padding: 14 },
+  modalBackdrop: { flex: 1, backgroundColor: '#00000099', justifyContent: 'center', padding: 24 },
+  modalCard: { borderRadius: 20, padding: 22, gap: 14 },
+  modalTitle: { fontSize: 20, fontWeight: '800' },
+  cancelButton: { alignItems: 'center', padding: 8 },
+  successIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#1B8A5A', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  receiptBox: { borderRadius: 14, padding: 14, alignItems: 'center', gap: 6 },
+  receiptAmount: { fontSize: 20, fontWeight: '800', marginBottom: 4 },
 });

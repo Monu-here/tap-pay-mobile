@@ -1,16 +1,19 @@
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import QRCode from 'react-native-qrcode-svg';
-
 import { AppText } from '@/components/typography/app-text';
 import { TransitPassSkeleton } from '@/components/skeletons/ScreenSkeletons';
 import { AppHeaderIconButton, AppScreenHeader } from '@/components/ui/app-screen-header';
-import { StatusBadge } from '@/components/ui/status-badge';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { Radius, Spacing } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
+import QRCode from 'react-native-qrcode-svg';
+
+import { Palette, Spacing } from '@/constants/theme';
 import { getPassengerQr, type PassengerQrData } from '@/features/passenger/services/passengerApi';
 import { getSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,6 +21,7 @@ import { useTheme } from '@/hooks/use-theme';
 export default function PassengerQrScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme.tokens), [theme.tokens]);
   const session = getSession();
 
   const [qrData, setQrData] = useState<PassengerQrData | null>(null);
@@ -35,10 +39,10 @@ export default function PassengerQrScreen() {
         setQrData(res.data);
         setSecondsRemaining(res.data.expires_in_seconds || 120);
       } else {
-        setError(res.message || 'Unable to generate your transit QR pass.');
+        setError(res.message || 'Unable to generate dynamic transit QR.');
       }
     } catch {
-      setError('Connection error. Check your network and try again.');
+      setError('Connection failure. Please check backend connection.');
     } finally {
       setLoading(false);
     }
@@ -51,13 +55,14 @@ export default function PassengerQrScreen() {
     return () => cancelAnimationFrame(frame);
   }, [fetchQr]);
 
+  // Countdown timer for dynamic QR code refresh
   useEffect(() => {
     if (!qrData || loading) return;
 
     const timer = setInterval(() => {
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
-          void fetchQr();
+          fetchQr();
           return 120;
         }
         return prev - 1;
@@ -73,11 +78,10 @@ export default function PassengerQrScreen() {
   const isActive = qrData?.status === 'active';
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={styles.container}>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <AppScreenHeader
-        title="My QR Pass"
-        subtitle="Gantbya Pay transit token"
+        title="My Transit QR Pass"
         backButton={{ fallbackHref: '/(tabs)/home' }}
         rightAction={
           <AppHeaderIconButton
@@ -89,121 +93,122 @@ export default function PassengerQrScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + Spacing.five },
-        ]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 30 }]}
         showsVerticalScrollIndicator={false}
       >
         {loading && !qrData ? (
           <TransitPassSkeleton />
         ) : (
           <>
-            <View
-              style={[
-                styles.passCard,
-                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-              ]}
-            >
-              {/* Identity Header */}
-              <View style={styles.identityRow}>
-                <View style={styles.identityBlock}>
-                  <AppText style={[styles.infoLabel, { color: theme.textMuted }]}>PASSENGER</AppText>
-                  <AppText style={[styles.infoValue, { color: theme.text }]} numberOfLines={1}>
-                    {passengerName}
-                  </AppText>
-                </View>
-
-                <View style={styles.identityRight}>
-                  <StatusBadge
-                    label={isActive ? 'ACTIVE' : (qrData?.status?.toUpperCase() || 'INACTIVE')}
-                    tone={isActive ? 'success' : 'neutral'}
-                  />
-                  <AppText style={[styles.cardCodeText, { color: theme.textSecondary }]}>
-                    {maskedCode}
-                  </AppText>
-                </View>
+        {/* Pass Card Container */}
+        <View style={styles.passCard}>
+          {/* Top Brand Banner */}
+          <View style={styles.passHeader}>
+            <View style={styles.brandRow}>
+              <View style={styles.logoBadge}>
+                <SymbolView
+                  name={{ ios: 'wave.3.right.circle.fill', android: 'nfc', web: 'nfc' }}
+                  size={20}
+                  tintColor={theme.text}
+                />
               </View>
-
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* High-contrast QR Presentation */}
-              <View style={styles.qrSection}>
-                {error ? (
-                  <StatusBanner
-                    tone="error"
-                    message={error}
-                    actionLabel="Retry"
-                    onAction={() => void fetchQr()}
-                  />
-                ) : qrData ? (
-                  <View style={styles.qrWrapper}>
-                    <View style={[styles.qrFrame, { borderColor: theme.border }]}>
-                      <QRCode
-                        value={qrData.qr_payload}
-                        size={220}
-                        backgroundColor="#FFFFFF"
-                        color="#0F172A"
-                      />
-                    </View>
-                    <AppText style={[styles.scanNotice, { color: theme.textSecondary }]}>
-                      Show this QR code to the driver when boarding or paying your fare.
-                    </AppText>
-                  </View>
-                ) : null}
+              <View>
+                <AppText style={styles.brandTitle}>TAP &amp; PAY PASS</AppText>
+                <AppText style={styles.brandSubtitle}>Digital Transit Token</AppText>
               </View>
-
-              {/* Refresh Progress */}
-              {!loading && !error && qrData ? (
-                <View style={styles.timerRow}>
-                  <View style={[styles.timerTrack, { backgroundColor: theme.surfaceSecondary }]}>
-                    <View
-                      style={[
-                        styles.timerProgress,
-                        {
-                          width: `${Math.min(100, (secondsRemaining / 120) * 100)}%`,
-                          backgroundColor: theme.actionPrimary,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.timerDetails}>
-                    <AppText style={[styles.timerText, { color: theme.textSecondary }]}>
-                      Auto-refreshes in{' '}
-                      <AppText style={[styles.timerSeconds, { color: theme.text }]}>
-                        {secondsRemaining}s
-                      </AppText>
-                    </AppText>
-                    <Pressable onPress={() => void fetchQr()} hitSlop={8}>
-                      <AppText style={[styles.manualRefreshText, { color: theme.actionPrimary }]}>
-                        Refresh now
-                      </AppText>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : null}
-
-              {cardUid ? (
-                <View style={[styles.footerRow, { borderTopColor: theme.border }]}>
-                  <AppText style={[styles.footerLabel, { color: theme.textMuted }]}>CARD UID</AppText>
-                  <AppText style={[styles.footerUid, { color: theme.textSecondary }]}>
-                    {cardUid}
-                  </AppText>
-                </View>
-              ) : null}
             </View>
 
-            <View style={styles.notesBlock}>
-              <AppText style={[styles.notesTitle, { color: theme.text }]}>
-                How this pass works
-              </AppText>
-              <AppText style={[styles.noteItem, { color: theme.textSecondary }]}>
-                • Each code is dynamically signed and refreshes automatically every 2 minutes.
-              </AppText>
-              <AppText style={[styles.noteItem, { color: theme.textSecondary }]}>
-                • Fare is deducted directly from your Gantbya Wallet after driver validation.
-              </AppText>
+            <View style={[styles.statusBadge, isActive ? styles.statusActive : styles.statusInactive]}>
+              <AppText style={styles.statusText}>{isActive ? 'ACTIVE' : (qrData?.status?.toUpperCase() || 'INACTIVE')}</AppText>
             </View>
+          </View>
+
+          {/* Passenger Identity */}
+          <View style={styles.passengerInfoRow}>
+            <View>
+              <AppText style={styles.infoLabel}>PASSENGER NAME</AppText>
+              <AppText style={styles.infoValue} numberOfLines={1}>{passengerName}</AppText>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <AppText style={styles.infoLabel}>CARD CODE</AppText>
+              <AppText style={styles.infoValue}>{maskedCode}</AppText>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          {/* QR Code Presentation Box */}
+          <View style={styles.qrContainer}>
+            {error ? (
+              <View style={styles.errorBox}>
+                <SymbolView
+                  name={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
+                  size={32}
+                  tintColor={Palette.crimsonRed}
+                />
+                <AppText style={styles.errorText}>{error}</AppText>
+                <Pressable onPress={fetchQr} style={styles.retryBtn}>
+                  <AppText style={styles.retryBtnText}>Retry Generation</AppText>
+                </Pressable>
+              </View>
+            ) : qrData ? (
+              <View style={styles.qrWrapper}>
+                <QRCode
+                  value={qrData.qr_payload}
+                  size={220}
+                  backgroundColor="#FFFFFF"
+                  color="#000000"
+                />
+                <AppText style={styles.scanNotice}>Present this code to the driver for fare verification</AppText>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Dynamic Refresh Bar */}
+          {!loading && !error && qrData && (
+            <View style={styles.timerRow}>
+              <View style={styles.timerIndicator}>
+                <View
+                  style={[
+                    styles.timerProgress,
+                    { width: `${Math.min(100, (secondsRemaining / 120) * 100)}%` },
+                  ]}
+                />
+              </View>
+              <View style={styles.timerDetails}>
+                <AppText style={styles.timerText}>
+                  Refreshes in                   <AppText style={{ fontWeight: '700', color: theme.text }}>{secondsRemaining}s</AppText>
+                </AppText>
+                <Pressable onPress={fetchQr} hitSlop={6}>
+                  <AppText style={styles.manualRefreshText}>Refresh Now</AppText>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {/* Card UID footnote */}
+          {cardUid ? (
+            <View style={styles.footerRow}>
+              <AppText style={styles.footerLabel}>CARD UID</AppText>
+              <AppText style={styles.footerUid}>{cardUid}</AppText>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Security & Instructions Box */}
+        <View style={styles.tipsBox}>
+          <View style={styles.tipsHeader}>
+            <SymbolView
+              name={{ ios: 'shield.checkerboard', android: 'security', web: 'security' }}
+              size={16}
+              tintColor={theme.text}
+            />
+            <AppText style={styles.tipsTitle}>Secure Transit Verification</AppText>
+          </View>
+          <AppText style={styles.tipItem}>• Each QR token is digitally signed by the Tap &amp; Pay server.</AppText>
+          <AppText style={styles.tipItem}>• Replayed or expired QR codes are rejected by the bus scanner.</AppText>
+          <AppText style={styles.tipItem}>• Fare is deducted securely from your linked digital wallet.</AppText>
+        </View>
           </>
         )}
       </ScrollView>
@@ -211,130 +216,216 @@ export default function PassengerQrScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ReturnType<typeof useTheme>['tokens']) {
+return StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    gap: 20,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
   },
   passCard: {
-    borderRadius: Radius.large,
-    padding: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 16,
+    backgroundColor: colors.surfacePrimary,
+    borderRadius: 16,
+    padding: Spacing.four,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  identityRow: {
+  passHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    marginBottom: Spacing.four,
   },
-  identityBlock: {
-    flex: 1,
-    gap: 2,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
-  identityRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  infoLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  infoValue: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 16,
-  },
-  cardCodeText: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  qrSection: {
+  logoBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+  },
+  brandTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    letterSpacing: 0.8,
+  },
+  brandSubtitle: {
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statusActive: {
+    backgroundColor: colors.surfaceElevated,
+  },
+  statusInactive: {
+    backgroundColor: colors.surfacePrimary,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    letterSpacing: 0.5,
+  },
+  passengerInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.three,
+  },
+  infoLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.textMuted,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  infoValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.surfaceElevated,
+    marginVertical: Spacing.three,
+  },
+  qrContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 280,
   },
   qrWrapper: {
     alignItems: 'center',
-    gap: 14,
-  },
-  qrFrame: {
-    padding: 18,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.large,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   scanNotice: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 13,
-    lineHeight: 19,
+    marginTop: Spacing.three,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#000000',
     textAlign: 'center',
-    maxWidth: 260,
+  },
+  qrLoadingBox: {
+    alignItems: 'center',
+    padding: Spacing.four,
+  },
+  qrLoadingText: {
+    marginTop: Spacing.two,
+    fontSize: 13,
+    color: '#000000',
+  },
+  errorBox: {
+    alignItems: 'center',
+    padding: Spacing.three,
+  },
+  errorText: {
+    marginTop: Spacing.one,
+    fontSize: 13,
+    color: '#000000',
+    textAlign: 'center',
+  },
+  retryBtn: {
+    marginTop: Spacing.three,
+    backgroundColor: '#000000',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+    borderRadius: 10,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
   timerRow: {
-    gap: 8,
+    marginTop: Spacing.four,
   },
-  timerTrack: {
-    height: 4,
+  timerIndicator: {
+    height: 3,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 2,
     overflow: 'hidden',
   },
   timerProgress: {
     height: '100%',
+    backgroundColor: colors.textPrimary,
   },
   timerDetails: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: Spacing.xs,
   },
   timerText: {
-    fontFamily: FontFamilies.regular,
     fontSize: 12,
-  },
-  timerSeconds: {
-    fontFamily: FontFamilies.semiBold,
-    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
   },
   manualRefreshText: {
-    fontFamily: FontFamilies.semiBold,
     fontSize: 12,
+    color: colors.textPrimary,
+    fontWeight: '600',
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: Spacing.three,
+    paddingTop: Spacing.two,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceElevated,
   },
   footerLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 11,
-    letterSpacing: 0.5,
+    fontSize: 10,
+    color: colors.textMuted,
+    fontWeight: '700',
   },
   footerUid: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
-  notesBlock: {
-    gap: 6,
-    paddingHorizontal: 4,
+  tipsBox: {
+    marginTop: Spacing.four,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 16,
+    padding: Spacing.four,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  notesTitle: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 14,
+  tipsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginBottom: Spacing.two,
   },
-  noteItem: {
-    fontFamily: FontFamilies.regular,
+  tipsTitle: {
     fontSize: 13,
-    lineHeight: 19,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  tipItem: {
+    fontSize: 12,
+    color: colors.textMuted,
+    lineHeight: 18,
+    marginBottom: 4,
   },
 });
+}

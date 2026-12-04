@@ -1,15 +1,13 @@
+import { AppText } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { Spacing } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
+import { Brand, Spacing } from '@/constants/theme';
 
 import { UserTypeCard, type SymbolName } from '../components/UserTypeCard';
 import { useRegistration } from '../RegistrationContext';
@@ -25,25 +23,24 @@ const USER_TYPE_OPTIONS: {
     type: 'student',
     icon: { ios: 'graduationcap.fill', android: 'school', web: 'school' },
     title: 'Student',
-    description: 'For students with a valid college or university ID card.',
+    description: 'For college and university students.',
   },
   {
     type: 'general',
     icon: { ios: 'person.fill', android: 'person', web: 'person' },
-    title: 'General Passenger',
-    description: 'For everyday commuters using standard fare rates.',
+    title: 'General',
+    description: 'For regular passengers.',
   },
   {
     type: 'senior',
     icon: { ios: 'figure.walk', android: 'elderly', web: 'elderly' },
     title: 'Senior Citizen',
-    description: 'For senior passengers with a valid senior citizen card.',
+    description: 'For senior passengers.',
   },
 ];
 
 export function UserTypeScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const { data, setUserType } = useRegistration();
   const [selected, setSelected] = useState<UserType | null>(data.userType);
 
@@ -54,32 +51,20 @@ export function UserTypeScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+    <View style={styles.container}>
+      <StatusBar style="dark" />
 
       <View
         style={[
           styles.headerRow,
-          {
-            paddingTop: insets.top + Spacing.two,
-            paddingHorizontal: 20,
-            backgroundColor: theme.surfacePrimary,
-            borderBottomColor: theme.border,
-          },
+          { paddingTop: insets.top + Spacing.two, paddingHorizontal: Spacing.four },
         ]}
       >
         <AppBackButton fallbackHref="/register/personal-info" />
         <View style={styles.stepIndicator}>
-          <AppText style={[styles.stepLabel, { color: theme.textSecondary }]}>
-            Step 2 of 5
-          </AppText>
-          <View style={[styles.progressTrack, { backgroundColor: theme.surfaceSecondary }]}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: '40%', backgroundColor: theme.actionPrimary },
-              ]}
-            />
+          <AppText style={styles.stepLabel}>Step 2 of 7</AppText>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: "29%" }]} />
           </View>
         </View>
       </View>
@@ -92,10 +77,8 @@ export function UserTypeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headingBlock}>
-          <AppText style={[styles.title, { color: theme.text }]}>Select passenger type</AppText>
-          <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Choose the category that matches your travel eligibility.
-          </AppText>
+          <AppText style={styles.title}>Select User Type</AppText>
+          <AppText style={styles.subtitle}>Choose the category that best describes you</AppText>
         </View>
 
         <View style={styles.cards}>
@@ -116,6 +99,12 @@ export function UserTypeScreen() {
             label="Continue"
             onPress={handleContinue}
             disabled={!selected}
+            style={!selected ? styles.buttonDisabled : undefined}
+          />
+          <AppBackButton
+            accessibilityLabel="Go to previous registration step"
+            fallbackHref="/register/personal-info"
+            style={{ alignSelf: 'center' }}
           />
         </View>
       </ScrollView>
@@ -126,54 +115,82 @@ export function UserTypeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: Brand.white,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Brand.inputBackground,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backIcon: {
+    fontSize: 18,
+    color: Brand.text,
+    fontWeight: '600',
   },
   stepIndicator: {
     flex: 1,
-    gap: 6,
+    gap: Spacing.one,
   },
   stepLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
+    color: Brand.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
   progressTrack: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
+    backgroundColor: Brand.divider,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
+    backgroundColor: Brand.teal.primary,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    gap: 24,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.two,
+    gap: Spacing.four,
   },
   headingBlock: {
-    gap: 4,
+    gap: Spacing.one,
   },
   title: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.3,
+    color: Brand.text,
+    fontSize: 26,
+    fontWeight: '700',
+    letterSpacing: -0.4,
   },
   subtitle: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    color: Brand.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
   },
   cards: {
-    gap: 12,
+    gap: Spacing.three,
   },
   footer: {
-    marginTop: 8,
+    gap: Spacing.two,
+  },
+  buttonDisabled: {
+    opacity: 0.45,
+  },
+  backTextButton: {
+    paddingVertical: Spacing.two,
+    alignItems: 'center',
+  },
+  backText: {
+    color: Brand.textSecondary,
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

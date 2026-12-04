@@ -12,9 +12,22 @@ import {
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_400Regular_Italic,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_500Medium_Italic,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_600SemiBold_Italic,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_700Bold_Italic,
+  PlusJakartaSans_800ExtraBold,
+  PlusJakartaSans_800ExtraBold_Italic,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, View, useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { KeyboardManagementProvider } from '@/components/keyboard/KeyboardManagementProvider';
@@ -43,7 +56,7 @@ export default function RootLayout() {
     if (fontsLoaded || fontError) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontError]);
 
   const navigationTheme = useMemo(() => {
     const isDark = colorScheme === 'dark';
@@ -64,7 +77,16 @@ export default function RootLayout() {
     };
   }, [colorScheme]);
 
-  if (!fontsLoaded && !fontError) {
+  if (!fontsLoaded) {
+    if (fontError) {
+      return (
+        <View style={styles.fontError}>
+          <AppText style={styles.fontErrorText}>
+            eYatra could not load its fonts. Please restart the app.
+          </AppText>
+        </View>
+      );
+    }
     return null;
   }
 
@@ -74,9 +96,27 @@ export default function RootLayout() {
       <FcmRuntime />
       <KeyboardManagementProvider>
         <SkeletonAnimationProvider>
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack
+            initialRouteName="index"
+            screenOptions={{ headerShown: false }}
+          />
         </SkeletonAnimationProvider>
       </KeyboardManagementProvider>
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  fontError: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#FFFFFF',
+  },
+  fontErrorText: {
+    color: '#003049',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+});

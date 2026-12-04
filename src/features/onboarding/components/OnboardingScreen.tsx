@@ -8,13 +8,17 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+} from 'react-native-reanimated';
 
 import { AppText } from '@/components/typography/app-text';
 import { AppBackButton } from '@/components/ui/app-back-button';
-import { PrimaryButton } from '@/components/ui/primary-button';
-import { IconSizes, Radius, Spacing } from '@/constants/theme';
+import { Palette, Spacing } from '@/constants/theme';
 import { FontFamilies } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import { OnboardingIllustration } from './OnboardingIllustration';
@@ -58,15 +62,19 @@ export function OnboardingScreen({
   const isFirstStep = step === 1;
   const isLastStep = step === totalSteps;
 
+  // Horizontal swipe gesture responder
   const panResponder = React.useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gestureState) =>
-          Math.abs(gestureState.dx) > 20 && Math.abs(gestureState.dy) < 30,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return Math.abs(gestureState.dx) > 20 && Math.abs(gestureState.dy) < 30;
+        },
         onPanResponderRelease: (_, gestureState) => {
           if (gestureState.dx < -50) {
+            // Swipe left -> Next
             onButtonPress();
           } else if (gestureState.dx > 50 && onBack && !isFirstStep) {
+            // Swipe right -> Back
             onBack();
           }
         },
@@ -74,164 +82,336 @@ export function OnboardingScreen({
     [onButtonPress, onBack, isFirstStep],
   );
 
+  const gradientColors: [string, string, string] = theme.isDark
+    ? ['#00141F', '#002235', '#003049']
+    : ['#FFFDF9', '#FAF3E7', '#FDF0D5'];
+
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.background,
-          paddingTop: Math.max(insets.top, 16) + Spacing.two,
-          paddingBottom: Math.max(insets.bottom, 16) + Spacing.two,
-        },
-      ]}
-      {...panResponder.panHandlers}
-    >
+    <View style={styles.outerContainer} {...panResponder.panHandlers}>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <LinearGradient
+        colors={gradientColors}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
 
-      {/* Top Header */}
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <Image
-            source={require('@/assets/images/eyatra-logo.png')}
-            style={styles.logoImage}
-            contentFit="contain"
-          />
-          <AppText style={[styles.brandName, { color: theme.text }]}>Gantbya Pay</AppText>
-        </View>
-
-        <View style={styles.headerRight}>
-          <AppText style={[styles.stepCounter, { color: theme.textMuted }]}>
-            {step} / {totalSteps}
-          </AppText>
-          {onSkip && !isLastStep ? (
-            <Pressable
-              onPress={onSkip}
-              accessibilityRole="button"
-              accessibilityLabel="Skip intro"
-              hitSlop={12}
-              style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
-            >
-              <AppText style={[styles.skipText, { color: theme.actionPrimary }]}>Skip</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-
-      {/* Main Content */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        bounces={false}
+      <View
+        style={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, 16) + Spacing.two,
+            paddingBottom: Math.max(insets.bottom, 16) + Spacing.two,
+          },
+        ]}
       >
-        <OnboardingIllustration source={content.imageSource} step={step} />
-
-        <View style={styles.textBlock}>
-          <AppText style={[styles.eyebrow, { color: theme.actionPrimary }]}>
-            {content.badge}
-          </AppText>
-          <AppText style={[styles.title, { color: theme.text }]}>{content.title}</AppText>
-          <AppText style={[styles.description, { color: theme.textSecondary }]}>
-            {content.description}
-          </AppText>
-        </View>
-
-        <View
-          style={[
-            styles.featureList,
-            {
-              backgroundColor: theme.surfacePrimary,
-              borderColor: theme.border,
-            },
-          ]}
+        {/* Top Header Navigation */}
+        <Animated.View
+          entering={FadeInUp.duration(500).springify()}
+          style={styles.header}
         >
-          {content.features.map((feature, idx) => {
-            const iconDef = FEATURE_ICONS[feature.icon] ?? FEATURE_ICONS.qrcode;
-            return (
-              <View
-                key={idx}
+          {/* Brand Logo & Tag */}
+          <View style={styles.brandRow}>
+            <Image
+              source={require('@/assets/images/eyatra-logo.png')}
+              style={styles.logoImage}
+              contentFit="contain"
+            />
+            <View>
+              <AppText
                 style={[
-                  styles.featureRow,
-                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                  styles.brandName,
+                  { color: theme.isDark ? Palette.warmCream : Palette.prussianNavy },
                 ]}
               >
-                <View style={[styles.featureIconBox, { backgroundColor: theme.brandSoft }]}>
-                  <SymbolView
-                    name={iconDef}
-                    size={IconSizes.small}
-                    tintColor={theme.actionPrimary}
-                  />
-                </View>
-                <View style={styles.featureTextBox}>
-                  <AppText style={[styles.featureTitle, { color: theme.text }]} numberOfLines={1}>
-                    {feature.title}
-                  </AppText>
-                  <AppText style={[styles.featureSubtitle, { color: theme.textSecondary }]} numberOfLines={2}>
-                    {feature.subtitle}
-                  </AppText>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      </ScrollView>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <View style={styles.paginationRow}>
-          {Array.from({ length: totalSteps }, (_, idx) => {
-            const active = idx === step - 1;
-            return (
-              <Pressable
-                key={idx}
-                onPress={() => onSelectStep?.(idx + 1)}
-                style={styles.dotTouchArea}
-                hitSlop={8}
+                eYatra
+              </AppText>
+              <AppText
+                style={[
+                  styles.brandTagline,
+                  { color: theme.isDark ? Palette.slateBlue : '#667085' },
+                ]}
               >
-                <View
-                  style={[
-                    styles.dot,
-                    {
-                      width: active ? 22 : 7,
-                      backgroundColor: active ? theme.actionPrimary : theme.border,
-                    },
-                  ]}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
+                Nepal Transit Pay
+              </AppText>
+            </View>
+          </View>
 
-        <View style={styles.actionRow}>
-          {!isFirstStep ? (
-            <AppBackButton
-              accessibilityLabel="Go to previous screen"
-              onPress={onBack}
-              style={styles.backButton}
-            />
-          ) : null}
-          <PrimaryButton
-            label={buttonLabel ?? (isLastStep ? 'Get Started' : 'Continue')}
-            onPress={onButtonPress}
-            style={styles.primaryButton}
-          />
-        </View>
+          {/* Step Pill & Skip Button */}
+          <View style={styles.headerRight}>
+            <View
+              style={[
+                styles.stepCounterBadge,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(253, 240, 213, 0.1)'
+                    : 'rgba(0, 48, 73, 0.06)',
+                  borderColor: theme.isDark
+                    ? 'rgba(253, 240, 213, 0.18)'
+                    : 'rgba(0, 48, 73, 0.12)',
+                },
+              ]}
+            >
+              <AppText
+                style={[
+                  styles.stepCounterText,
+                  { color: theme.isDark ? Palette.warmCream : Palette.prussianNavy },
+                ]}
+              >
+                0{step} <AppText style={styles.stepCounterMuted}>/ 0{totalSteps}</AppText>
+              </AppText>
+            </View>
+
+            {onSkip && !isLastStep && (
+              <Pressable
+                onPress={onSkip}
+                accessibilityRole="button"
+                accessibilityLabel="Skip intro walkthrough"
+                hitSlop={12}
+                style={({ pressed }) => [
+                  styles.skipButton,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.04)',
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <AppText
+                  style={[
+                    styles.skipText,
+                    { color: theme.isDark ? Palette.slateBlue : Palette.prussianNavy },
+                  ]}
+                >
+                  Skip
+                </AppText>
+              </Pressable>
+            )}
+          </View>
+        </Animated.View>
+
+        {/* Scrollable Main Area for various device heights */}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          bounces={false}
+        >
+          {/* Animated 3D Concept Illustration */}
+          <OnboardingIllustration source={content.imageSource} step={step} />
+
+          {/* Text and Features Information */}
+          <View style={styles.textContainer}>
+            {/* Concept Badge Pill */}
+            <Animated.View
+              key={`badge-${step}`}
+              entering={FadeInDown.duration(400).delay(100).springify()}
+              style={[
+                styles.badgePill,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(193, 18, 31, 0.2)'
+                    : 'rgba(193, 18, 31, 0.1)',
+                  borderColor: Palette.crimsonRed,
+                },
+              ]}
+            >
+              <View style={styles.badgeIndicator} />
+              <AppText style={styles.badgeText}>{content.badge}</AppText>
+            </Animated.View>
+
+            {/* Concept Headline */}
+            <Animated.View
+              key={`title-${step}`}
+              entering={FadeInDown.duration(500).delay(200).springify()}
+            >
+              <AppText
+                style={[
+                  styles.title,
+                  { color: theme.isDark ? Palette.warmCream : Palette.prussianNavy },
+                ]}
+              >
+                {content.title}
+              </AppText>
+            </Animated.View>
+
+            {/* Subtitle / Description */}
+            <Animated.View
+              key={`desc-${step}`}
+              entering={FadeInDown.duration(500).delay(300).springify()}
+            >
+              <AppText
+                style={[
+                  styles.description,
+                  { color: theme.isDark ? '#A3C2D7' : '#385A6F' },
+                ]}
+              >
+                {content.description}
+              </AppText>
+            </Animated.View>
+
+            {/* Concept Features List */}
+            <Animated.View
+              key={`features-${step}`}
+              entering={FadeInDown.duration(550).delay(400).springify()}
+              style={styles.featuresRow}
+            >
+              {content.features.map((feature, idx) => {
+                const iconDef = FEATURE_ICONS[feature.icon] ?? FEATURE_ICONS.qrcode;
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.featureCard,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(0, 34, 53, 0.8)'
+                          : 'rgba(255, 255, 255, 0.85)',
+                        borderColor: theme.isDark
+                          ? 'rgba(21, 71, 102, 0.7)'
+                          : 'rgba(229, 213, 186, 0.8)',
+                      },
+                    ]}
+                  >
+                    <View style={styles.featureIconBox}>
+                      <SymbolView
+                        name={iconDef}
+                        size={18}
+                        tintColor={Palette.crimsonRed}
+                      />
+                    </View>
+                    <View style={styles.featureTextBox}>
+                      <AppText
+                        style={[
+                          styles.featureTitle,
+                          {
+                            color: theme.isDark
+                              ? Palette.warmCream
+                              : Palette.prussianNavy,
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {feature.title}
+                      </AppText>
+                      <AppText
+                        style={[
+                          styles.featureSubtitle,
+                          { color: theme.isDark ? '#7E9DB5' : '#5E7487' },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {feature.subtitle}
+                      </AppText>
+                    </View>
+                  </View>
+                );
+              })}
+            </Animated.View>
+          </View>
+        </ScrollView>
+
+        {/* Bottom Interactive Navigation Footer */}
+        <Animated.View
+          entering={FadeInDown.duration(500).delay(350).springify()}
+          style={styles.footer}
+        >
+          {/* Animated Pagination Dots */}
+          <View style={styles.paginationRow}>
+            {Array.from({ length: totalSteps }, (_, idx) => {
+              const active = idx === step - 1;
+              return (
+                <Pressable
+                  key={idx}
+                  onPress={() => onSelectStep?.(idx + 1)}
+                  style={styles.dotTouchArea}
+                  hitSlop={8}
+                >
+                  <View
+                    style={[
+                      styles.dot,
+                      active
+                        ? styles.activeDot
+                        : [
+                            styles.inactiveDot,
+                            {
+                              backgroundColor: theme.isDark
+                                ? 'rgba(102, 155, 188, 0.35)'
+                                : 'rgba(0, 48, 73, 0.2)',
+                            },
+                          ],
+                    ]}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Action Buttons Row */}
+          <View style={styles.actionRow}>
+            {!isFirstStep && (
+              <AppBackButton
+                accessibilityLabel="Go to previous screen"
+                onPress={onBack}
+              />
+            )}
+
+            {/* Primary Action Button */}
+            <View style={{ flex: 1 }}>
+              <Pressable
+                onPress={onButtonPress}
+                accessibilityRole="button"
+                accessibilityLabel={buttonLabel ?? (isLastStep ? 'Get Started' : 'Next Step')}
+                style={({ pressed }) => [
+                  styles.primaryActionButton,
+                  { transform: [{ scale: pressed ? 0.96 : 1 }] },
+                ]}
+              >
+                <LinearGradient
+                  colors={[Palette.crimsonRed, Palette.deepMaroon]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.primaryActionGradient}
+                >
+                  <AppText style={styles.primaryActionText}>
+                    {buttonLabel ?? (isLastStep ? 'Get Started with eYatra' : 'Next Step')}
+                  </AppText>
+                  <View style={styles.buttonIconCircle}>
+                    <SymbolView
+                      name={{
+                        ios: isLastStep ? 'checkmark' : 'arrow.right',
+                        android: isLastStep ? 'check' : 'arrow_forward',
+                        web: isLastStep ? 'check' : 'arrow_forward',
+                      }}
+                      size={16}
+                      tintColor={Palette.white}
+                    />
+                  </View>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </View>
+        </Animated.View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outerContainer: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: Spacing.four,
     justifyContent: 'space-between',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 44,
-    marginBottom: 8,
+    minHeight: 48,
+    marginBottom: 4,
   },
   brandRow: {
     flexDirection: 'row',
@@ -239,94 +419,143 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoImage: {
-    width: 30,
-    height: 30,
-    borderRadius: Radius.small,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
   },
   brandName: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 16,
-    letterSpacing: -0.2,
+    fontFamily: FontFamilies.extraBold,
+    fontSize: 18,
+    lineHeight: 22,
+    letterSpacing: -0.3,
+  },
+  brandTagline: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
-  stepCounter: {
-    fontFamily: FontFamilies.medium,
+  stepCounterBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  stepCounterText: {
+    fontFamily: FontFamilies.bold,
     fontSize: 12,
-    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+  },
+  stepCounterMuted: {
+    fontFamily: FontFamilies.regular,
+    opacity: 0.6,
   },
   skipButton: {
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    paddingHorizontal: 6,
+    borderRadius: 16,
   },
   skipText: {
     fontFamily: FontFamilies.semiBold,
-    fontSize: 14,
-  },
-  pressed: {
-    opacity: 0.7,
+    fontSize: 13,
   },
   scrollContent: {
+    alignItems: 'center',
     paddingBottom: 16,
-    gap: 18,
   },
-  textBlock: {
-    gap: 8,
+  textContainer: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    marginTop: 4,
   },
-  eyebrow: {
-    fontFamily: FontFamilies.semiBold,
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
+    marginBottom: 10,
+  },
+  badgeIndicator: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Palette.crimsonRed,
+  },
+  badgeText: {
+    fontFamily: FontFamilies.bold,
     fontSize: 11,
+    color: Palette.crimsonRed,
     letterSpacing: 0.8,
   },
   title: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 24,
-    lineHeight: 31,
+    fontFamily: FontFamilies.extraBold,
+    fontSize: 26,
+    lineHeight: 33,
+    textAlign: 'center',
     letterSpacing: -0.4,
+    marginBottom: 8,
   },
   description: {
     fontFamily: FontFamilies.regular,
     fontSize: 14,
     lineHeight: 21,
+    textAlign: 'center',
+    maxWidth: 330,
+    marginBottom: 18,
   },
-  featureList: {
-    borderRadius: Radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  featuresRow: {
+    width: '100%',
+    gap: 8,
   },
-  featureRow: {
+  featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
     gap: 12,
+    shadowColor: Palette.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   featureIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.small,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(193, 18, 31, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   featureTextBox: {
     flex: 1,
-    gap: 2,
   },
   featureTitle: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 14,
-    lineHeight: 18,
+    fontFamily: FontFamilies.bold,
+    fontSize: 13,
+    lineHeight: 17,
   },
   featureSubtitle: {
     fontFamily: FontFamilies.regular,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 1,
   },
   footer: {
-    gap: 14,
+    width: '100%',
+    gap: 16,
     paddingTop: 8,
   },
   paginationRow: {
@@ -339,19 +568,69 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   dot: {
-    height: 7,
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
+  },
+  activeDot: {
+    width: 28,
+    backgroundColor: Palette.crimsonRed,
+    shadowColor: Palette.crimsonRed,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  inactiveDot: {
+    width: 7,
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  backButton: {
-    width: 48,
-    height: 48,
+  backRoundButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Palette.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  primaryButton: {
+  primaryActionButton: {
+    height: 54,
+    borderRadius: 18,
+    overflow: 'hidden',
+    shadowColor: Palette.crimsonRed,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  primaryActionGradient: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    gap: 10,
+  },
+  primaryActionText: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 16,
+    color: Palette.white,
+    letterSpacing: -0.2,
+  },
+  buttonIconCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

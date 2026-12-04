@@ -25,7 +25,7 @@ export const onboardingScreens: OnboardingScreenContent[] = [
     title: 'Scan & Pay on Any Bus in Seconds',
     highlightWord: 'Scan & Pay',
     description:
-      'Pay bus fares directly from your phone without carrying exact change. Scan the driver QR code or present your transit pass.',
+      'Never worry about loose change again. Scan the conductor QR code or tap your eYatra card for instant fare confirmation.',
     imageSource: require('@/assets/images/onboarding-1.jpg'),
     features: [
       {
@@ -47,7 +47,7 @@ export const onboardingScreens: OnboardingScreenContent[] = [
     title: 'Live Bus Tracking & Transit Routes',
     highlightWord: 'Live Bus Tracking',
     description:
-      'Track active buses across routes, check nearby stops, and plan your trip before stepping out.',
+      'Track arriving buses across Kathmandu and beyond. See live stop ETAs, accurate routes, and plan your journey with zero guesswork.',
     imageSource: require('@/assets/images/onboarding-2.jpg'),
     features: [
       {
@@ -69,18 +69,18 @@ export const onboardingScreens: OnboardingScreenContent[] = [
     title: 'Secure Transit Pass & Digital Wallet',
     highlightWord: 'Secure Transit Pass',
     description:
-      'Protected with a 4-digit MPIN. Top up anytime with eSewa and keep every fare receipt organized.',
+      'Protected with MPIN and biometric security. Top up effortlessly with eSewa, Khalti, or bank transfer for uninterrupted journeys.',
     imageSource: require('@/assets/images/onboarding-3.jpg'),
     features: [
       {
         icon: 'shield',
-        title: 'MPIN Protection',
-        subtitle: 'Authorize every fare payment with your 4-digit PIN',
+        title: 'MPIN & Biometric Lock',
+        subtitle: 'Your wallet balance and card pass stay strictly protected',
       },
       {
         icon: 'lock',
-        title: 'Instant eSewa Top-up',
-        subtitle: 'Load your transit wallet in seconds whenever you need',
+        title: 'Instant Seamless Top-up',
+        subtitle: 'Recharge in seconds via eSewa, Khalti, or Mobile Banking',
       },
     ],
   },

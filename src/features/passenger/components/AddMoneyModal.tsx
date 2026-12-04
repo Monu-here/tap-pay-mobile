@@ -1,3 +1,21 @@
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { Spacing } from '@/constants/theme';
+import { createIdempotencyKey } from '@/features/auth/services/apiClient';
+import {
+  getPayment,
+  getPaymentGateways,
+  topUp,
+  verifyPayment,
+  type PaymentGateway,
+  type WalletSummary,
+} from '@/features/passenger/services/passengerApi';
+import {
+  isFailedPaymentStatus,
+  isSuccessfulPaymentStatus,
+} from '@/features/passenger/services/paymentStatus';
+import { useTheme } from '@/hooks/use-theme';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,28 +31,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { PrimaryButton } from '@/components/ui/primary-button';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { Radius, Spacing } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
-import { createIdempotencyKey } from '@/features/auth/services/apiClient';
-import {
-  getPayment,
-  getPaymentGateways,
-  topUp,
-  verifyPayment,
-  type PaymentGateway,
-  type WalletSummary,
-} from '@/features/passenger/services/passengerApi';
-import {
-  isFailedPaymentStatus,
-  isSuccessfulPaymentStatus,
-} from '@/features/passenger/services/paymentStatus';
-import { useTheme } from '@/hooks/use-theme';
 
 type PendingPayment = { reference: string; amount: number };
 
@@ -110,9 +107,7 @@ export function AddMoneyModal({
         if (!active) return;
         setGateways([]);
         setSelectedGateway('');
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Unable to load payment gateways.',
-        );
+        setErrorMessage(error instanceof Error ? error.message : 'Unable to load payment gateways.');
       })
       .finally(() => {
         if (active) setGatewayLoading(false);
@@ -130,62 +125,59 @@ export function AddMoneyModal({
     onClose();
   };
 
-  const checkPaymentStatus = useCallback(
-    async (payment: PendingPayment) => {
-      if (paymentCheckInProgress.current) return;
-      paymentCheckInProgress.current = true;
-      setIsProcessing(true);
-      setErrorMessage(null);
-      setPaymentStatusMessage('Verifying payment with the server...');
+  const checkPaymentStatus = useCallback(async (payment: PendingPayment) => {
+    if (paymentCheckInProgress.current) return;
+    paymentCheckInProgress.current = true;
+    setIsProcessing(true);
+    setErrorMessage(null);
+    setPaymentStatusMessage('Verifying payment with the server...');
 
-      try {
-        const verification = await verifyPayment(payment.reference);
-        if (!verification.ok || !verification.data?.payment) {
+    try {
+      const verification = await verifyPayment(payment.reference);
+      if (!verification.ok || !verification.data?.payment) {
+        setPaymentStatusMessage(null);
+        setErrorMessage(verification.message || 'Unable to verify this payment.');
+        return;
+      }
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const paymentResult = await getPayment(payment.reference);
+        if (!paymentResult.ok || !paymentResult.data?.payment) {
           setPaymentStatusMessage(null);
-          setErrorMessage(verification.message || 'Unable to verify this payment.');
+          setErrorMessage(paymentResult.message || 'Unable to retrieve payment status.');
           return;
         }
 
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-          const paymentResult = await getPayment(payment.reference);
-          if (!paymentResult.ok || !paymentResult.data?.payment) {
-            setPaymentStatusMessage(null);
-            setErrorMessage(paymentResult.message || 'Unable to retrieve payment status.');
-            return;
-          }
-
-          const status = paymentResult.data.payment.status;
-          if (isSuccessfulPaymentStatus(status)) {
-            setPendingPayment(null);
-            setPaymentStatusMessage(null);
-            setTopUpSuccess(`Rs. ${payment.amount.toFixed(2)} has been credited to your wallet.`);
-            await onPaymentVerified?.();
-            return;
-          }
-          if (isFailedPaymentStatus(status)) {
-            setPaymentStatusMessage(null);
-            setErrorMessage(`Payment ${status.toLowerCase()}. Reference: ${payment.reference}`);
-            return;
-          }
-
-          if (attempt < 4) {
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-          }
+        const status = paymentResult.data.payment.status;
+        if (isSuccessfulPaymentStatus(status)) {
+          setPendingPayment(null);
+          setPaymentStatusMessage(null);
+          setTopUpSuccess(`Rs. ${payment.amount.toFixed(2)} has been credited to your wallet.`);
+          await onPaymentVerified?.();
+          return;
+        }
+        if (isFailedPaymentStatus(status)) {
+          setPaymentStatusMessage(null);
+          setErrorMessage(`Payment ${status.toLowerCase()}. Reference: ${payment.reference}`);
+          return;
         }
 
-        setPaymentStatusMessage(
-          `Payment is still pending. Reference: ${payment.reference}. Check again after completing checkout.`,
-        );
-      } catch {
-        setPaymentStatusMessage(null);
-        setErrorMessage('Unable to verify payment status. Please try again.');
-      } finally {
-        paymentCheckInProgress.current = false;
-        setIsProcessing(false);
+        if (attempt < 4) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
       }
-    },
-    [onPaymentVerified],
-  );
+
+      setPaymentStatusMessage(
+        `Payment is still pending. Reference: ${payment.reference}. Check again after completing checkout.`,
+      );
+    } catch {
+      setPaymentStatusMessage(null);
+      setErrorMessage('Unable to verify payment status. Please try again.');
+    } finally {
+      paymentCheckInProgress.current = false;
+      setIsProcessing(false);
+    }
+  }, [onPaymentVerified]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -216,10 +208,8 @@ export function AddMoneyModal({
       topUpInProgress.current = false;
       return;
     }
-    if (
-      (gateway.min_amount_minor !== undefined && amountMinor < gateway.min_amount_minor) ||
-      (gateway.max_amount_minor !== undefined && amountMinor > gateway.max_amount_minor)
-    ) {
+    if ((gateway.min_amount_minor !== undefined && amountMinor < gateway.min_amount_minor)
+      || (gateway.max_amount_minor !== undefined && amountMinor > gateway.max_amount_minor)) {
       setErrorMessage('The entered amount is outside the eSewa top-up limits.');
       topUpInProgress.current = false;
       return;
@@ -251,18 +241,14 @@ export function AddMoneyModal({
 
       const redirectUrl = topUpRes.data.checkout?.checkout?.url;
       if (!redirectUrl) {
-        setErrorMessage(
-          'eSewa checkout was created without a payment URL. Verify the payment status to continue.',
-        );
+        setErrorMessage('eSewa checkout was created without a payment URL. Verify the payment status to continue.');
         setPaymentStatusMessage(null);
         return;
       }
       try {
         await Linking.openURL(redirectUrl);
       } catch {
-        setErrorMessage(
-          'Could not open the eSewa checkout. You can retry checkout or check the payment status.',
-        );
+        setErrorMessage('Could not open the eSewa checkout. You can retry checkout or check the payment status.');
       }
       setPaymentStatusMessage('Complete payment in eSewa, then return here to verify it.');
     } catch {
@@ -298,26 +284,20 @@ export function AddMoneyModal({
           style={[
             styles.modalContent,
             {
+              backgroundColor: colors.surfacePrimary,
+              borderColor: colors.border,
               maxHeight: windowHeight * 0.9,
-              paddingBottom: Math.max(insets.bottom, Spacing.four) + 4,
+              paddingBottom: insets.bottom + 20,
             },
           ]}
         >
-          <View style={styles.modalHandle} />
           <View style={styles.modalHeader}>
-            <View style={styles.modalTitleGroup}>
-              <AppText style={styles.modalTitle}>Add Money to Wallet</AppText>
-              {wallet?.balance_formatted ? (
-                <AppText style={styles.walletBalanceSub}>
-                  Current balance: {wallet.balance_formatted}
-                </AppText>
-              ) : null}
-            </View>
+            <AppText style={styles.modalTitle}>Add Money to Wallet</AppText>
             <Pressable onPress={handleClose} hitSlop={8}>
               <SymbolView
-                name={{ ios: 'xmark', android: 'close', web: 'close' }}
-                size={20}
-                tintColor={colors.textSecondary}
+                name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+                size={22}
+                tintColor={colors.textMuted}
               />
             </Pressable>
           </View>
@@ -336,9 +316,7 @@ export function AddMoneyModal({
                 <AppText style={styles.paymentPendingText}>
                   {paymentStatusMessage || 'Awaiting payment confirmation...'}
                 </AppText>
-                <AppText style={styles.paymentReference}>
-                  Reference: {pendingPayment.reference}
-                </AppText>
+                <AppText style={styles.paymentReference}>Reference: {pendingPayment.reference}</AppText>
                 <PrimaryButton
                   title={isProcessing ? 'Verifying...' : 'Check Payment Status'}
                   onPress={() => void checkPaymentStatus(pendingPayment)}
@@ -352,17 +330,13 @@ export function AddMoneyModal({
                   }}
                   accessibilityRole="button"
                 >
-                  <AppText style={styles.closePendingText}>Cancel check</AppText>
+                  <AppText style={styles.closePendingText}>Cancel Check</AppText>
                 </Pressable>
               </View>
             ) : topUpSuccess ? (
               <View style={styles.modalSuccessBox}>
                 <SymbolView
-                  name={{
-                    ios: 'checkmark.circle.fill',
-                    android: 'check_circle',
-                    web: 'check_circle',
-                  }}
+                  name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
                   size={52}
                   tintColor={colors.actionPrimary}
                 />
@@ -378,7 +352,7 @@ export function AddMoneyModal({
               </View>
             ) : (
               <View style={styles.modalForm}>
-                <AppText style={styles.inputLabel}>Amount (NPR)</AppText>
+                <AppText style={styles.inputLabel}>Enter Amount (NPR)</AppText>
                 <View style={styles.amountInputWrap}>
                   <AppText style={styles.currencyPrefix}>Rs.</AppText>
                   <AppTextInput
@@ -393,60 +367,60 @@ export function AddMoneyModal({
                 </View>
 
                 <View style={styles.presetsRow}>
-                  {PRESET_AMOUNTS.map((amount) => {
-                    const selected = amountInput === amount.toString();
-                    return (
-                      <Pressable
-                        key={amount}
-                        onPress={() => setAmountInput(amount.toString())}
-                        style={[styles.presetChip, selected && styles.presetChipActive]}
+                  {PRESET_AMOUNTS.map((amount) => (
+                    <Pressable
+                      key={amount}
+                      onPress={() => setAmountInput(amount.toString())}
+                      style={[
+                        styles.presetChip,
+                        amountInput === amount.toString() && styles.presetChipActive,
+                      ]}
+                    >
+                      <AppText
+                        style={[
+                          styles.presetChipText,
+                          amountInput === amount.toString() && styles.presetChipTextActive,
+                        ]}
                       >
-                        <AppText
-                          style={[
-                            styles.presetChipText,
-                            selected && styles.presetChipTextActive,
-                          ]}
-                        >
-                          +Rs. {amount}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
+                        +Rs. {amount}
+                      </AppText>
+                    </Pressable>
+                  ))}
                 </View>
 
-                <AppText style={[styles.inputLabel, styles.gatewayHeading]}>
-                  Payment gateway
+                <AppText style={[styles.inputLabel, { marginTop: Spacing.three }]}>
+                  Select Payment Gateway
                 </AppText>
                 <View style={styles.gatewaysList}>
                   {gatewayLoading ? (
                     <ActivityIndicator size="small" color={colors.actionPrimary} />
                   ) : gateways.length > 0 ? (
-                    gateways.map((gateway) => {
-                      const active = selectedGateway === gateway.slug;
-                      return (
-                        <Pressable
-                          key={gateway.slug}
-                          onPress={() => setSelectedGateway(gateway.slug)}
-                          style={[styles.gatewayItem, active && styles.gatewayItemActive]}
-                        >
-                          <View style={styles.gatewayInfo}>
-                            <AppText style={styles.gatewayName}>{gateway.name}</AppText>
-                            {gateway.currency ? (
-                              <AppText style={styles.gatewayBadge}>{gateway.currency}</AppText>
-                            ) : null}
-                          </View>
-                          <SymbolView
-                            name={{
-                              ios: active ? 'checkmark.circle.fill' : 'circle',
-                              android: active ? 'check_circle' : 'radio_button_unchecked',
-                              web: active ? 'check_circle' : 'radio_button_unchecked',
-                            }}
-                            size={18}
-                            tintColor={active ? colors.actionPrimary : colors.textMuted}
-                          />
-                        </Pressable>
-                      );
-                    })
+                    gateways.map((gateway) => (
+                      <Pressable
+                        key={gateway.slug}
+                        onPress={() => setSelectedGateway(gateway.slug)}
+                        style={[
+                          styles.gatewayItem,
+                          selectedGateway === gateway.slug && styles.gatewayItemActive,
+                        ]}
+                      >
+                        <View style={styles.gatewayInfo}>
+                          <AppText style={styles.gatewayName}>{gateway.name}</AppText>
+                          {gateway.currency ? (
+                            <AppText style={styles.gatewayBadge}>{gateway.currency}</AppText>
+                          ) : null}
+                        </View>
+                        <SymbolView
+                          name={{
+                            ios: selectedGateway === gateway.slug ? 'checkmark.circle.fill' : 'circle',
+                            android: selectedGateway === gateway.slug ? 'check_circle' : 'radio_button_unchecked',
+                            web: selectedGateway === gateway.slug ? 'check_circle' : 'radio_button_unchecked',
+                          }}
+                          size={18}
+                          tintColor={colors.actionPrimary}
+                        />
+                      </Pressable>
+                    ))
                   ) : (
                     <AppText style={styles.gatewayNotice}>
                       No online payment gateways are currently configured on this server.
@@ -454,20 +428,34 @@ export function AddMoneyModal({
                   )}
                 </View>
 
-                {errorMessage ? (
-                  <View style={styles.bannerWrap}>
-                    <StatusBanner tone="error" message={errorMessage} />
-                  </View>
-                ) : null}
+                {/* <View style={styles.paymentSummary}>
+                  <AppText style={styles.summaryTitle}>Payment summary</AppText>
+                  <AppText style={styles.summaryRow}>
+                    Amount to add: Rs. {((parseAmountMinor(amountInput) ?? 0) / 100).toFixed(2)}
+                  </AppText>
+                  <AppText style={styles.summaryRow}>
+                    Payment method: {gateways.find((gateway) => gateway.slug === selectedGateway)?.name ?? 'eSewa unavailable'}
+                  </AppText>
+                  <AppText style={styles.summaryRow}>
+                    Current wallet balance: {wallet?.balance_formatted ?? 'Unavailable'}
+                  </AppText>
+                  <AppText style={styles.summaryRow}>
+                    Projected balance after verified payment: Rs. {(((wallet?.balance_minor ?? 0) + (parseAmountMinor(amountInput) ?? 0)) / 100).toFixed(2)}
+                  </AppText>
+                  <AppText style={styles.summaryNote}>
+                    Your wallet is credited only after the server verifies eSewa payment.
+                  </AppText>
+                </View> */}
+
+                {errorMessage ? <AppText style={styles.errorBanner}>{errorMessage}</AppText> : null}
               </View>
             )}
           </ScrollView>
 
           {!pendingPayment && !topUpSuccess ? (
             <PrimaryButton
-              title={isProcessing ? 'Processing...' : 'Continue to eSewa'}
+              title={isProcessing ? 'Processing...' : 'Confirm and Continue to eSewa'}
               onPress={handleTopUpSubmit}
-              loading={isProcessing}
               disabled={isProcessing || gatewayLoading || gateways.length === 0}
               style={styles.modalSubmitButton}
             />
@@ -479,205 +467,209 @@ export function AddMoneyModal({
 }
 
 function createStyles(colors: ReturnType<typeof useTheme>['tokens']) {
-  return StyleSheet.create({
-    modalOverlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    },
-    modalContent: {
-      flexShrink: 1,
-      backgroundColor: colors.surfacePrimary,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
-      paddingHorizontal: Spacing.four,
-      paddingTop: Spacing.three,
-    },
-    modalHandle: {
-      alignSelf: 'center',
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.border,
-      marginBottom: Spacing.three,
-    },
-    modalScroll: {
-      flexShrink: 1,
-    },
-    modalScrollContent: {
-      paddingBottom: Spacing.one,
-    },
-    modalHeader: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      marginBottom: Spacing.three,
-    },
-    modalTitleGroup: {
-      flex: 1,
-      gap: 2,
-    },
-    modalTitle: {
-      fontSize: 18,
-      fontFamily: FontFamilies.bold,
-      color: colors.textPrimary,
-    },
-    walletBalanceSub: {
-      fontSize: 12,
-      fontFamily: FontFamilies.regular,
-      color: colors.textSecondary,
-    },
-    modalForm: {
-      gap: Spacing.two + 2,
-    },
-    inputLabel: {
-      fontSize: 13,
-      fontFamily: FontFamilies.semiBold,
-      color: colors.textPrimary,
-    },
-    gatewayHeading: {
-      marginTop: Spacing.two,
-    },
-    amountInputWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: Radius.medium,
-      paddingHorizontal: Spacing.four,
-      height: 56,
-      gap: Spacing.two,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    currencyPrefix: {
-      fontSize: 18,
-      fontFamily: FontFamilies.bold,
-      color: colors.textSecondary,
-    },
-    amountInput: {
-      flex: 1,
-      fontSize: 22,
-      fontFamily: FontFamilies.bold,
-      fontVariant: ['tabular-nums'],
-      color: colors.textPrimary,
-    },
-    presetsRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Spacing.two,
-      marginTop: Spacing.one,
-    },
-    presetChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: Radius.pill,
-      backgroundColor: colors.surfaceSecondary,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    presetChipActive: {
-      backgroundColor: colors.brandTint,
-      borderColor: colors.actionPrimary,
-    },
-    presetChipText: {
-      fontSize: 13,
-      fontFamily: FontFamilies.medium,
-      color: colors.textSecondary,
-    },
-    presetChipTextActive: {
-      color: colors.actionPrimary,
-      fontFamily: FontFamilies.semiBold,
-    },
-    gatewaysList: {
-      gap: Spacing.two,
-    },
-    gatewayNotice: {
-      fontSize: 12,
-      fontFamily: FontFamilies.regular,
-      lineHeight: 18,
-      color: colors.textSecondary,
-    },
-    gatewayItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.three + 2,
-      paddingVertical: Spacing.three,
-      borderRadius: Radius.medium,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceSecondary,
-    },
-    gatewayItemActive: {
-      borderColor: colors.actionPrimary,
-      backgroundColor: colors.brandTint,
-    },
-    gatewayInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.two,
-    },
-    gatewayName: {
-      fontSize: 14,
-      fontFamily: FontFamilies.semiBold,
-      color: colors.textPrimary,
-    },
-    gatewayBadge: {
-      fontSize: 11,
-      color: colors.actionPrimary,
-      backgroundColor: colors.surfacePrimary,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: Radius.xs,
-      fontFamily: FontFamilies.bold,
-    },
-    bannerWrap: {
-      marginTop: Spacing.one,
-    },
-    modalSubmitButton: {
-      marginTop: Spacing.four,
-    },
-    modalSuccessBox: {
-      paddingVertical: Spacing.five,
-      alignItems: 'center',
-      gap: Spacing.three,
-    },
-    modalSuccessText: {
-      fontSize: 15,
-      fontFamily: FontFamilies.semiBold,
-      color: colors.textPrimary,
-      textAlign: 'center',
-      lineHeight: 22,
-    },
-    modalDoneButton: {
-      width: '100%',
-      marginTop: Spacing.two,
-    },
-    paymentPendingBox: {
-      paddingVertical: Spacing.five,
-      alignItems: 'center',
-      gap: Spacing.three,
-    },
-    paymentPendingText: {
-      fontSize: 15,
-      fontFamily: FontFamilies.semiBold,
-      color: colors.textPrimary,
-      textAlign: 'center',
-      lineHeight: 22,
-    },
-    paymentReference: {
-      fontSize: 12,
-      fontFamily: FontFamilies.regular,
-      color: colors.textMuted,
-    },
-    closePendingText: {
-      paddingVertical: Spacing.two,
-      color: colors.textSecondary,
-      fontSize: 14,
-      fontFamily: FontFamilies.semiBold,
-    },
-  });
+return StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+  },
+  modalContent: {
+    flexShrink: 1,
+    backgroundColor: colors.surfacePrimary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+  },
+  modalScroll: {
+    flexShrink: 1,
+  },
+  modalScrollContent: {
+    paddingBottom: Spacing.one,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.three,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  modalForm: {
+    gap: Spacing.two,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  amountInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 14,
+    paddingHorizontal: Spacing.four,
+    height: 56,
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  currencyPrefix: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  amountInput: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  presetChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  presetChipActive: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.actionPrimary,
+  },
+  presetChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  presetChipTextActive: {
+    color: colors.textPrimary,
+  },
+  gatewaysList: {
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  paymentSummary: {
+    backgroundColor: colors.surfaceSecondary,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  summaryTitle: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  summaryRow: {
+    color: colors.textSecondary,
+    fontSize: 13,
+  },
+  summaryNote: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  gatewayNotice: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
+    marginTop: Spacing.one,
+  },
+  gatewayItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.three,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  gatewayItemActive: {
+    borderColor: colors.actionPrimary,
+    backgroundColor: colors.surfaceElevated,
+  },
+  gatewayInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  gatewayName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  gatewayBadge: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    backgroundColor: colors.surfaceElevated,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    fontWeight: '600',
+  },
+  errorBanner: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 4,
+  },
+  modalSubmitButton: {
+    marginTop: Spacing.four,
+  },
+  modalSuccessBox: {
+    paddingVertical: Spacing.five,
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  modalSuccessText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  modalDoneButton: {
+    width: '100%',
+    marginTop: Spacing.three,
+  },
+  paymentPendingBox: {
+    paddingVertical: Spacing.five,
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  paymentPendingText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  paymentReference: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  closePendingText: {
+    paddingVertical: Spacing.two,
+    color: colors.textMuted,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});
 }

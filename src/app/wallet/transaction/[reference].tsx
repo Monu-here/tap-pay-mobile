@@ -1,19 +1,21 @@
+import { AppText } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
+import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
-import { AppText } from '@/components/typography/app-text';
-import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { AppScreenHeader } from '@/components/ui/app-screen-header';
-import { StatusBadge } from '@/components/ui/status-badge';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { IconSizes, Radius, Spacing } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
+import { Palette, SemanticColors, Spacing } from '@/constants/theme';
 import { getWalletTransaction } from '@/features/passenger/services/passengerApi';
 import { useTheme } from '@/hooks/use-theme';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function TransactionDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -49,101 +51,107 @@ export default function TransactionDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <AppScreenHeader title="Transaction Detail" />
+      <StatusBar style="light" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + Spacing.five },
-        ]}
+      <LinearGradient
+        colors={['#003049', '#001824']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
+        <AppBackButton />
+        <AppText style={styles.headerTitle}>Transaction Detail</AppText>
+        <View style={styles.headerSpacer} />
+      </LinearGradient>
+
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         {loading ? (
           <TransactionSkeleton count={1} />
         ) : error ? (
-          <StatusBanner tone="error" message={error} />
+          <View style={[styles.errorBox, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
+            <AppText style={[styles.errorText, { color: theme.text }]}>{error}</AppText>
+          </View>
         ) : txn ? (
-          <View
-            style={[
-              styles.receiptCard,
-              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.cardHeader}>
-              <View
-                style={[
-                  styles.statusIconBox,
-                  { backgroundColor: isCredit ? theme.successSoft : theme.surfaceSecondary },
-                ]}
-              >
+          <View style={[styles.receiptCard, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
+            <LinearGradient
+              colors={['#003049', '#001824']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.cardHeader}
+            >
+              <View style={styles.statusIconBox}>
                 <SymbolView
                   name={{
                     ios: isCredit ? 'arrow.down.left' : 'arrow.up.right',
                     android: isCredit ? 'arrow_downward' : 'arrow_upward',
                     web: isCredit ? 'arrow_downward' : 'arrow_upward',
                   }}
-                  size={IconSizes.large}
-                  tintColor={isCredit ? theme.success : theme.text}
+                  size={26}
+                  tintColor={isCredit ? SemanticColors.success : Palette.crimsonRed}
                 />
               </View>
-              <AppText style={[styles.transactionTitle, { color: theme.textSecondary }]}>
-                {txn.description || txn.type}
-              </AppText>
-              <AppText
-                style={[
-                  styles.amountValue,
-                  { color: isCredit ? theme.success : theme.text },
-                ]}
-              >
+              <AppText style={styles.transactionTitle}>{txn.description || txn.type}</AppText>
+              <AppText style={styles.amountValue}>
                 {isCredit ? '+' : '-'}{amountFormatted}
               </AppText>
-              <StatusBadge
-                label={txn.status?.toUpperCase() || 'SUCCESSFUL'}
-                tone={
-                  txn.status === 'successful' || txn.status === 'completed'
-                    ? 'success'
-                    : txn.status === 'pending'
-                      ? 'warning'
-                      : 'danger'
-                }
-              />
+              <View style={styles.statusPill}>
+                <AppText style={styles.statusPillText}>{txn.status?.toUpperCase() || 'SUCCESSFUL'}</AppText>
+              </View>
+            </LinearGradient>
+
+            <View style={styles.perforationRow}>
+              <View style={[styles.circleCutLeft, { backgroundColor: theme.background }]} />
+              <View style={[styles.dashedLine, { borderColor: theme.border }]} />
+              <View style={[styles.circleCutRight, { backgroundColor: theme.background }]} />
             </View>
-
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
             <View style={styles.detailsGroup}>
-              <DetailRow label="Reference" value={txn.reference || reference} mono />
-              <DetailRow label="Type" value={txn.type_label || txn.type} />
-              <DetailRow label="Direction" value={txn.direction_label || txn.direction} />
-              <DetailRow label="Currency" value={txn.currency || 'NPR'} />
-              {txn.balance_before ? (
-                <DetailRow
-                  label="Balance Before"
-                  value={
-                    txn.balance_before.formatted ||
-                    `Rs. ${(txn.balance_before.amount_minor / 100).toFixed(2)}`
-                  }
-                />
-              ) : null}
-              {txn.balance_after ? (
-                <DetailRow
-                  label="Balance After"
-                  value={
-                    txn.balance_after.formatted ||
-                    `Rs. ${(txn.balance_after.amount_minor / 100).toFixed(2)}`
-                  }
-                />
-              ) : null}
-              {txn.card ? (
-                <DetailRow
-                  label="Transit Card"
-                  value={txn.card.masked_code || txn.card.card_uid}
-                />
-              ) : null}
-              <DetailRow
-                label="Timestamp"
-                value={txn.created_at ? new Date(txn.created_at).toLocaleString() : 'Not available'}
-              />
+              <View style={styles.detailRow}>
+                <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Reference</AppText>
+                <AppText style={[styles.rowValue, styles.mono, { color: theme.text }]}>{txn.reference || reference}</AppText>
+              </View>
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Type</AppText>
+                <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.type_label || txn.type}</AppText>
+              </View>
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Direction</AppText>
+                <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.direction_label || txn.direction}</AppText>
+              </View>
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Currency</AppText>
+                <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.currency || 'NPR'}</AppText>
+              </View>
+
+              {txn.balance_before && (
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Balance Before</AppText>
+                  <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.balance_before.formatted || `Rs. ${(txn.balance_before.amount_minor / 100).toFixed(2)}`}</AppText>
+                </View>
+              )}
+
+              {txn.balance_after && (
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Balance After</AppText>
+                  <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.balance_after.formatted || `Rs. ${(txn.balance_after.amount_minor / 100).toFixed(2)}`}</AppText>
+                </View>
+              )}
+
+              {txn.card && (
+                <View style={styles.detailRow}>
+                  <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Transit Card</AppText>
+                  <AppText style={[styles.rowValue, { color: theme.text }]}>{txn.card.masked_code || txn.card.card_uid}</AppText>
+                </View>
+              )}
+
+              <View style={styles.detailRow}>
+                <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Timestamp</AppText>
+                <AppText style={[styles.rowValue, { color: theme.text }]}>
+                  {txn.created_at ? new Date(txn.created_at).toLocaleString() : 'Not available'}
+                </AppText>
+              </View>
             </View>
           </View>
         ) : null}
@@ -152,95 +160,157 @@ export default function TransactionDetailScreen() {
   );
 }
 
-function DetailRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={styles.detailRow}>
-      <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>{label}</AppText>
-      <AppText
-        style={[
-          styles.rowValue,
-          { color: mono ? theme.textSecondary : theme.text },
-          mono && styles.mono,
-        ]}
-      >
-        {value}
-      </AppText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    gap: 16,
+  container: {
+    flex: 1,
   },
-  receiptCard: {
-    borderRadius: Radius.large,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  cardHeader: {
-    paddingVertical: 24,
-    paddingHorizontal: 20,
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.four,
+    paddingBottom: 20,
   },
-  statusIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(253,240,213,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+  },
+  headerSpacer: {
+    width: 38,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Palette.warmCream,
+    letterSpacing: -0.2,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.five,
+    gap: Spacing.three,
+  },
+  loadingBox: {
+    padding: Spacing.six,
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  loadingText: {
+    fontSize: 13,
+  },
+  errorBox: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: Spacing.four,
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  receiptCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#001824',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  cardHeader: {
+    padding: Spacing.five,
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 210,
+    justifyContent: 'center',
+  },
+  statusIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(253,240,213,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.one,
   },
   transactionTitle: {
-    fontFamily: FontFamilies.medium,
     fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(253,240,213,0.72)',
     textAlign: 'center',
   },
   amountValue: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 30,
+    fontSize: 34,
+    fontWeight: '800',
+    color: Palette.warmCream,
     letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
+    marginVertical: Spacing.one,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
+  statusPill: {
+    backgroundColor: 'rgba(253,240,213,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(253,240,213,0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginTop: 2,
+  },
+  statusPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Palette.warmCream,
+    letterSpacing: 0.6,
+  },
+  perforationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 24,
+  },
+  circleCutLeft: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    marginLeft: -10,
+  },
+  circleCutRight: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    marginRight: -10,
+  },
+  dashedLine: {
+    flex: 1,
+    height: 1,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    marginHorizontal: Spacing.two,
   },
   detailsGroup: {
-    padding: 20,
-    gap: 12,
+    padding: Spacing.five,
+    gap: Spacing.three,
   },
   detailRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
   },
   rowLabel: {
-    fontFamily: FontFamilies.regular,
     fontSize: 13,
-    flex: 1,
+    fontWeight: '500',
   },
   rowValue: {
-    fontFamily: FontFamilies.medium,
     fontSize: 13,
+    fontWeight: '600',
     textAlign: 'right',
-    flex: 1.4,
+    maxWidth: '65%',
   },
   mono: {
     fontSize: 11,
-    fontVariant: ['tabular-nums'],
   },
 });

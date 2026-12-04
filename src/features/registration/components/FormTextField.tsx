@@ -1,5 +1,15 @@
+import {AppText, AppTextInput } from '@/components/typography/app-text';
+/**
+ * Shared form text-field component used across the registration screens.
+ *
+ * Reuses the visual language established in `LoginScreen` (rounded,
+ * icon-led, light-grey input background) so every screen in the flow feels
+ * consistent. Includes label, optional leading icon, optional trailing
+ * node (e.g. show/hide password), and inline error messaging.
+ */
+
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
-import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -8,13 +18,9 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { IconSizes, Radius, Spacing, TouchTargets } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
+import { Brand, Spacing } from '@/constants/theme';
 
 type SymbolName = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
-type InputInstance = ComponentRef<typeof TextInput>;
 
 export type FormTextFieldProps = TextInputProps & {
   label: string;
@@ -22,8 +28,9 @@ export type FormTextFieldProps = TextInputProps & {
   error?: string | null;
   trailing?: ReactNode;
   required?: boolean;
+  /** Static prefix rendered before the input, e.g. `+977`. */
   prefix?: string;
-  inputRef?: Ref<InputInstance>;
+  inputRef?: Ref<TextInput>;
 };
 
 export function FormTextField({
@@ -35,58 +42,39 @@ export function FormTextField({
   prefix,
   inputRef,
   style,
-  onFocus,
-  onBlur,
   ...rest
 }: FormTextFieldProps) {
-  const theme = useTheme();
-  const [focused, setFocused] = useState(false);
   const hasError = Boolean(error);
 
   return (
     <View style={styles.field}>
       <View style={styles.labelRow}>
-        <AppText style={[styles.fieldLabel, { color: theme.text }]}>{label}</AppText>
-        {required ? <AppText style={[styles.requiredMark, { color: theme.error }]}>*</AppText> : null}
+        <AppText style={styles.fieldLabel}>{label}</AppText>
+        {required && <AppText style={styles.requiredMark}>*</AppText>}
       </View>
       <View
         style={[
           styles.fieldInputContainer,
-          {
-            backgroundColor: theme.surfacePrimary,
-            borderColor: hasError
-              ? theme.error
-              : focused
-                ? theme.actionPrimary
-                : theme.border,
-          },
+          hasError && styles.fieldInputContainerError,
         ]}
       >
-        {icon ? (
+        {icon && (
           <SymbolView
             name={icon}
-            size={IconSizes.small}
-            tintColor={hasError ? theme.error : focused ? theme.actionPrimary : theme.textMuted}
+            size={18}
+            tintColor={hasError ? Brand.error : Brand.textSecondary}
           />
-        ) : null}
-        {prefix ? <AppText style={[styles.prefix, { color: theme.text }]}>{prefix}</AppText> : null}
+        )}
+        {prefix && <AppText style={styles.prefix}>{prefix}</AppText>}
         <AppTextInput
           ref={inputRef}
-          placeholderTextColor={theme.textMuted}
-          style={[styles.fieldInput, { color: theme.text }, style]}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
+          placeholderTextColor={Brand.textSecondary}
+          style={[styles.fieldInput, style]}
           {...rest}
         />
         {trailing}
       </View>
-      {hasError ? <AppText style={[styles.fieldError, { color: theme.error }]}>{error}</AppText> : null}
+      {hasError && <AppText style={styles.fieldError}>{error}</AppText>}
     </View>
   );
 }
@@ -98,7 +86,6 @@ export function VisibilityToggle({
   visible: boolean;
   onToggle: () => void;
 }) {
-  const theme = useTheme();
   return (
     <Pressable
       onPress={onToggle}
@@ -109,12 +96,12 @@ export function VisibilityToggle({
     >
       <SymbolView
         name={{
-          ios: visible ? 'eye.slash' : 'eye',
+          ios: visible ? 'eye.slash.fill' : 'eye.fill',
           android: visible ? 'visibility_off' : 'visibility',
           web: visible ? 'visibility_off' : 'visibility',
         }}
-        size={IconSizes.medium}
-        tintColor={theme.textMuted}
+        size={18}
+        tintColor={Brand.textSecondary}
       />
     </Pressable>
   );
@@ -122,7 +109,7 @@ export function VisibilityToggle({
 
 const styles = StyleSheet.create({
   field: {
-    gap: 6,
+    gap: Spacing.one,
   },
   labelRow: {
     flexDirection: 'row',
@@ -130,35 +117,43 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   fieldLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 13,
+    color: Brand.text,
+    fontSize: 14,
+    fontWeight: '600',
   },
   requiredMark: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 13,
+    color: Brand.error,
+    fontSize: 14,
+    fontWeight: '700',
   },
   fieldInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: Radius.medium,
-    paddingHorizontal: 14,
-    height: TouchTargets.input,
+    gap: Spacing.two,
+    backgroundColor: Brand.inputBackground,
+    borderRadius: 14,
+    paddingHorizontal: Spacing.three,
+    height: 52,
   },
   fieldInput: {
     flex: 1,
-    fontSize: 15,
+    color: Brand.text,
+    fontSize: 16,
     height: '100%',
   },
   prefix: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 15,
+    color: Brand.text,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  fieldInputContainerError: {
+    borderWidth: 1,
+    borderColor: Brand.error,
   },
   fieldError: {
-    fontFamily: FontFamilies.medium,
+    color: Brand.error,
     fontSize: 12,
-    marginTop: 2,
+    marginTop: Spacing.half,
   },
   visibilityToggle: {
     width: 32,

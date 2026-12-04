@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
 import { StatusBar } from 'expo-status-bar';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,21 +11,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { AppScreenHeader } from '@/components/ui/app-screen-header';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { IconSizes, Radius, Spacing, TouchTargets } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
+import { Brand, Spacing } from '@/constants/theme';
 import { forgotPassword } from '@/features/auth/services/auth';
-import { useTheme } from '@/hooks/use-theme';
 
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const params = useLocalSearchParams<{ email?: string }>();
-  const [email, setEmail] = useState(params.email ?? '');
+  const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +38,9 @@ export default function ForgotPasswordScreen() {
     try {
       const result = await forgotPassword(email);
       if (result.ok) {
-        setMessage('If an account matches that email, a password reset token has been sent.');
+        setMessage('If an account matches that email, a password reset link has been dispatched.');
       } else {
-        setError(result.message || 'Unable to send password reset instructions. Please try again.');
+        setError(result.message || 'Unable to send password reset link. Please try again.');
       }
     } catch {
       setError('Connection error. Please try again.');
@@ -55,98 +50,80 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <AppScreenHeader
-        title="Forgot Password"
-        backButton={{ fallbackHref: '/login', accessibilityLabel: 'Back to sign in' }}
-      />
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <StatusBar style="dark" />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardView}
       >
         <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: insets.bottom + Spacing.five },
-          ]}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
-          <View style={styles.introBlock}>
-            <AppText style={[styles.title, { color: theme.text }]}>
-              Reset your password
-            </AppText>
-            <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Enter the email linked to your Gantbya Pay account and we&apos;ll send a reset token.
+          <AppBackButton fallbackHref="/login" accessibilityLabel="Back to sign in" />
+
+          <View style={styles.header}>
+            <AppText style={styles.title}>Forgot Password</AppText>
+            <AppText style={styles.subtitle}>
+              Enter your registered email address. We&apos;ll send instructions to reset your password.
             </AppText>
           </View>
 
           {message ? (
-            <View style={styles.successBlock}>
-              <StatusBanner tone="success" title="Instructions sent" message={message} />
+            <View style={styles.successBox}>
+              <SymbolView
+                name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
+                size={28}
+                tintColor={Brand.teal.primary}
+              />
+              <AppText style={styles.successText}>{message}</AppText>
               <PrimaryButton
-                label="Enter Reset Token"
+                title="Enter Reset Token"
                 onPress={() => router.push(`/reset-password?email=${encodeURIComponent(email)}` as any)}
+                style={styles.actionButton}
               />
             </View>
           ) : (
             <View style={styles.form}>
               <View style={styles.field}>
-                <AppText style={[styles.fieldLabel, { color: theme.text }]}>
-                  Email address
-                </AppText>
-                <View
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: theme.surfacePrimary,
-                      borderColor: error ? theme.error : theme.border,
-                    },
-                  ]}
-                >
+                <AppText style={styles.fieldLabel}>Email Address</AppText>
+                <View style={[styles.inputContainer, error ? styles.inputError : null]}>
                   <SymbolView
-                    name={{ ios: 'envelope', android: 'email', web: 'email' }}
-                    size={IconSizes.small}
-                    tintColor={theme.textMuted}
+                    name={{ ios: 'envelope.fill', android: 'mail', web: 'mail' }}
+                    size={18}
+                    tintColor={Brand.textSecondary}
                   />
                   <AppTextInput
-                    style={[styles.input, { color: theme.text }]}
+                    style={styles.input}
                     value={email}
                     onChangeText={(val) => {
                       setEmail(val);
                       setError(null);
                     }}
-                    placeholder="you@example.com"
-                    placeholderTextColor={theme.textMuted}
+                    placeholder="name@example.com"
+                    placeholderTextColor={Brand.textSecondary}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    returnKeyType="go"
-                    onSubmitEditing={handleSubmit}
                   />
                 </View>
-                {error ? (
-                  <AppText style={[styles.errorText, { color: theme.error }]}>{error}</AppText>
-                ) : null}
+                {error && <AppText style={styles.errorText}>{error}</AppText>}
               </View>
 
               <PrimaryButton
-                label={isSubmitting ? 'Sending…' : 'Send Reset Token'}
-                loading={isSubmitting}
+                title={isSubmitting ? 'Sending Link...' : 'Send Reset Link'}
                 onPress={handleSubmit}
                 disabled={isSubmitting}
+                style={styles.submitButton}
               />
 
               <Pressable
                 onPress={() => router.push(`/reset-password?email=${encodeURIComponent(email)}` as any)}
                 style={styles.tokenPrompt}
-                hitSlop={8}
               >
-                <AppText style={[styles.tokenPromptText, { color: theme.actionPrimary }]}>
-                  Already have a reset token? Enter it here
-                </AppText>
+                <AppText style={styles.tokenPromptText}>Already have a reset token? Enter it here</AppText>
               </Pressable>
             </View>
           )}
@@ -159,65 +136,105 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: Brand.white,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    gap: 24,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.six,
   },
-  introBlock: {
-    gap: 6,
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingVertical: Spacing.two,
+    marginBottom: Spacing.three,
+  },
+  backText: {
+    fontSize: 16,
+    color: Brand.text,
+    fontWeight: '500',
+  },
+  header: {
+    marginBottom: Spacing.five,
   },
   title: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 22,
-    letterSpacing: -0.3,
+    fontSize: 28,
+    fontWeight: '700',
+    color: Brand.text,
+    marginBottom: Spacing.two,
   },
   subtitle: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    color: Brand.textSecondary,
+    lineHeight: 22,
   },
   form: {
-    gap: 18,
+    gap: Spacing.four,
   },
   field: {
-    gap: 6,
+    gap: Spacing.one,
   },
   fieldLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: '600',
+    color: Brand.text,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radius.medium,
-    paddingHorizontal: 14,
-    height: TouchTargets.input,
-    gap: 10,
+    backgroundColor: Brand.inputBackground,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Platform.OS === 'ios' ? 14 : 10,
+    gap: Spacing.two,
     borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  inputError: {
+    borderColor: Brand.error,
   },
   input: {
     flex: 1,
-    fontSize: 15,
-    height: '100%',
+    fontSize: 16,
+    color: Brand.text,
   },
   errorText: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
+    fontSize: 13,
+    color: Brand.error,
+    marginTop: 4,
+  },
+  submitButton: {
+    marginTop: Spacing.two,
   },
   tokenPrompt: {
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: Spacing.two,
   },
   tokenPromptText: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 13,
+    fontSize: 14,
+    color: Brand.primary,
+    fontWeight: '600',
   },
-  successBlock: {
-    gap: 16,
+  successBox: {
+    backgroundColor: Brand.teal.light,
+    borderRadius: 16,
+    padding: Spacing.four,
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  successText: {
+    fontSize: 15,
+    color: Brand.teal.text,
+    textAlign: 'center',
+    lineHeight: 22,
+    fontWeight: '500',
+  },
+  actionButton: {
+    width: '100%',
+    marginTop: Spacing.two,
   },
 });

@@ -1,3 +1,4 @@
+import { AppText, AppTextInput } from '@/components/typography/app-text';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,24 +11,18 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type StyleProp,
   StyleSheet,
   useWindowDimensions,
   View,
-  type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
-import { AppText, AppTextInput } from '@/components/typography/app-text';
-import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { AppScreenHeader } from '@/components/ui/app-screen-header';
-import { EmptyState } from '@/components/ui/empty-state';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { StatusBanner } from '@/components/ui/status-banner';
-import { IconSizes, Radius, Spacing } from '@/constants/theme';
-import { FontFamilies } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
+import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
+import { Monochrome, Spacing } from '@/constants/theme';
 import {
   activateCard,
   blockCard,
@@ -54,17 +49,19 @@ const BLOCK_REASONS: ReasonOption[] = [
   { code: 'other', label: 'Other Reason', desc: 'Specify your own reason' },
 ];
 
+// NFC card colors are fixed so the card always looks like a physical card.
 const CARD = {
-  active: '#0D4F33',
-  inactive: '#334155',
-  blocked: '#1E293B',
+  active: '#0B0B0C',
+  inactive: '#3F3F46',
+  blocked: '#18181B',
+  ring: 'rgba(255,255,255,0.07)',
   textPrimary: '#FFFFFF',
-  textSecondary: 'rgba(255,255,255,0.72)',
-  textMuted: 'rgba(255,255,255,0.52)',
-  chip: '#CBD5E1',
-  chipBlocked: '#64748B',
-  chipLine: 'rgba(15,23,42,0.28)',
-  pill: 'rgba(255,255,255,0.16)',
+  textSecondary: 'rgba(255,255,255,0.62)',
+  textMuted: 'rgba(255,255,255,0.4)',
+  chip: '#D4D4D8',
+  chipBlocked: '#71717A',
+  chipLine: 'rgba(0,0,0,0.28)',
+  pill: 'rgba(255,255,255,0.14)',
 };
 
 function getReasonLabel(code?: string | null, fallbackReason?: string | null): string {
@@ -75,6 +72,10 @@ function getReasonLabel(code?: string | null, fallbackReason?: string | null): s
   return code ? code.replace(/_/g, ' ').toUpperCase() : 'Blocked';
 }
 
+/* ------------------------------------------------------------------ */
+/* Keyboard-safe bottom sheet                                          */
+/* The body scrolls, the footer is pinned above the keyboard.          */
+/* ------------------------------------------------------------------ */
 type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;
@@ -96,7 +97,6 @@ function BottomSheet({
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const theme = useTheme();
 
   const closeIfIdle = () => {
     if (!busy) onClose();
@@ -112,7 +112,7 @@ function BottomSheet({
     >
       <KeyboardAvoidingView
         style={styles.sheetRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={closeIfIdle}>
           <View style={styles.backdrop} />
@@ -121,30 +121,25 @@ function BottomSheet({
         <View
           style={[
             styles.sheet,
-            {
-              backgroundColor: theme.surfacePrimary,
-              borderColor: theme.border,
-              maxHeight: height * 0.9,
-              paddingBottom: Math.max(insets.bottom, 16),
-            },
+            { maxHeight: height * 0.9, paddingBottom: Math.max(insets.bottom, 16) },
           ]}
         >
-          <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+          <View style={styles.sheetHandle} />
 
           <View style={styles.modalHeader}>
             <View style={styles.modalHeaderText}>
-              <AppText style={[styles.modalTitle, { color: theme.text }]}>{title}</AppText>
-              {subtitle ? (
-                <AppText style={[styles.modalSubtitle, { color: theme.textMuted }]} numberOfLines={1}>
+              <AppText style={styles.modalTitle}>{title}</AppText>
+              {Boolean(subtitle) && (
+                <AppText style={styles.modalSubtitle} numberOfLines={1}>
                   {subtitle}
                 </AppText>
-              ) : null}
+              )}
             </View>
             <Pressable disabled={busy} onPress={closeIfIdle} hitSlop={10}>
               <SymbolView
                 name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
                 size={24}
-                tintColor={theme.textMuted}
+                tintColor={Monochrome.textMuted}
               />
             </Pressable>
           </View>
@@ -167,26 +162,30 @@ function BottomSheet({
   );
 }
 
-function CardVisual({
-  card,
-  serial,
-  isActive,
-  isBlocked,
-}: {
+/* ------------------------------------------------------------------ */
+/* NFC card visual                                                     */
+/* ------------------------------------------------------------------ */
+type CardVisualProps = {
   card: CardSummary;
   serial: string;
   isActive: boolean;
   isBlocked: boolean;
-}) {
+};
+
+function CardVisual({ card, serial, isActive, isBlocked }: CardVisualProps) {
   const bg = isBlocked ? CARD.blocked : isActive ? CARD.active : CARD.inactive;
-  const dotColor = isBlocked ? '#94A3B8' : isActive ? '#4ADE80' : '#CBD5E1';
+  const dotColor = isBlocked ? '#A1A1AA' : isActive ? '#FFFFFF' : '#D4D4D8';
 
   return (
     <View style={[styles.nfcCardVisual, { backgroundColor: bg }]}>
+      <View style={[styles.ring, styles.ringOne]} />
+      <View style={[styles.ring, styles.ringTwo]} />
+      <View style={[styles.ring, styles.ringThree]} />
+
       <View style={styles.cardVisualTop}>
         <View>
-          <AppText style={styles.cardBrand}>GANTBYA PAY</AppText>
-          <AppText style={styles.cardType}>NFC TRANSIT CARD</AppText>
+          <AppText style={styles.cardBrand}>TAP &amp; PAY</AppText>
+          <AppText style={styles.cardType}>TRANSIT CARD</AppText>
         </View>
         <SymbolView
           name={{
@@ -194,7 +193,7 @@ function CardVisual({
             android: isBlocked ? 'lock' : 'nfc',
             web: isBlocked ? 'lock' : 'nfc',
           }}
-          size={24}
+          size={26}
           tintColor={CARD.textPrimary}
         />
       </View>
@@ -213,7 +212,7 @@ function CardVisual({
         <View style={styles.cardLabelWrap}>
           <AppText style={styles.cardVisualLabelSmall}>CARD LABEL</AppText>
           <AppText style={styles.cardVisualName} numberOfLines={1}>
-            {card.label || 'Gantbya Transit'}
+            {card.label || 'Tap & Pay Transit'}
           </AppText>
         </View>
         <View style={styles.visualBadge}>
@@ -229,15 +228,10 @@ function CardVisual({
   );
 }
 
-function ControlButton({
-  label,
-  ios,
-  android,
-  onPress,
-  disabled,
-  tint,
-  style,
-}: {
+/* ------------------------------------------------------------------ */
+/* Control button                                                      */
+/* ------------------------------------------------------------------ */
+type ControlButtonProps = {
   label: string;
   ios: string;
   android: string;
@@ -245,34 +239,28 @@ function ControlButton({
   disabled?: boolean;
   tint?: string;
   style?: StyleProp<ViewStyle>;
-}) {
-  const theme = useTheme();
+};
+
+function ControlButton({ label, ios, android, onPress, disabled, tint, style }: ControlButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.controlBtn,
-        { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
-        style,
-        disabled && styles.buttonDisabled,
-        pressed && !disabled && { backgroundColor: theme.surfaceSecondary },
-      ]}
+      style={[styles.controlBtn, style, disabled && styles.buttonDisabled]}
     >
       <SymbolView
         name={{ ios: ios as any, android: android as any, web: android as any }}
-        size={IconSizes.medium}
-        tintColor={tint || theme.text}
+        size={20}
+        tintColor={tint || Monochrome.textPrimary}
       />
-      <AppText style={[styles.controlBtnText, { color: theme.text }]}>{label}</AppText>
+      <AppText style={styles.controlBtnText}>{label}</AppText>
     </Pressable>
   );
 }
 
 export default function CardsScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
 
   const [cards, setCards] = useState<CardSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -284,10 +272,12 @@ export default function CardsScreen() {
   const cardActionInProgress = useRef(false);
   const blockInProgress = useRef(false);
 
+  // Issue Card Modal
   const [registerModalVisible, setRegisterModalVisible] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
 
+  // Block Card Modal with Reason
   const [blockModalVisible, setBlockModalVisible] = useState(false);
   const [cardToBlock, setCardToBlock] = useState<CardSummary | null>(null);
   const [selectedReasonCode, setSelectedReasonCode] = useState<BlockCardPayload['reason_code']>('temporary');
@@ -430,7 +420,7 @@ export default function CardsScreen() {
   const handleReportLostPress = (card: CardSummary) => {
     Alert.alert(
       'Report Lost Card',
-      'Report this card as lost? It will be blocked immediately and cannot be reactivated.',
+      'Report this card as lost? It will be blocked immediately and cannot be reactivated. No replacement will be issued automatically.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Report Lost', style: 'destructive', onPress: () => void handleCardAction(card.id, 'report-lost') },
@@ -441,7 +431,7 @@ export default function CardsScreen() {
   const handleDeactivatePress = (card: CardSummary) => {
     Alert.alert(
       'Deactivate Transit Card',
-      'This temporarily disables the card. You can reactivate it later.',
+      'This temporarily disables the card. You can reactivate it later from this screen.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Deactivate', style: 'destructive', onPress: () => void handleCardAction(card.id, 'deactivate') },
@@ -477,33 +467,41 @@ export default function CardsScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <AppScreenHeader
-        title="Transit Card"
-        subtitle={cards.length > 0 ? '1 card linked' : 'No card issued'}
-        backButton={{ fallbackHref: '/(tabs)/home' }}
-        rightAction={
-          !loading && cards.length === 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setRegisterModalVisible(true)}
-              style={[styles.issueHeaderBtn, { backgroundColor: theme.actionPrimary }]}
-            >
-              <AppText style={styles.issueHeaderText}>Issue</AppText>
-            </Pressable>
-          ) : undefined
-        }
-      />
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <AppText style={styles.headerTitle}>Transit Cards</AppText>
+          <AppText style={styles.headerSubtitle}>
+            {cards.length > 0 ? '1 card registered' : 'No card issued'}
+          </AppText>
+        </View>
+        {!loading && cards.length === 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setRegisterModalVisible(true)}
+            style={styles.addCardButton}
+          >
+            <SymbolView
+              name={{ ios: 'plus', android: 'add', web: 'add' }}
+              size={16}
+              tintColor={Monochrome.actionPrimaryText}
+            />
+            <AppText style={styles.addCardButtonText}>Issue Card</AppText>
+          </Pressable>
+        ) : null}
+      </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadCards(true)}
-            tintColor={theme.actionPrimary}
+            tintColor={Monochrome.textPrimary}
           />
         }
       >
@@ -518,9 +516,7 @@ export default function CardsScreen() {
               const isBusy = actionLoadingId === card.id;
               const displaySerial =
                 card.masked_code ||
-                (card.last_four
-                  ? `•••• •••• •••• ${card.last_four}`
-                  : card.card_uid || card.uid || 'TRANSIT CARD');
+                (card.last_four ? `•••• •••• •••• ${card.last_four}` : card.card_uid || card.uid || 'TRANSIT CARD');
 
               return (
                 <View key={card.id} style={styles.cardItem}>
@@ -531,62 +527,106 @@ export default function CardsScreen() {
                     isBlocked={isBlocked || isLost}
                   />
 
-                  {isBlocked ? (
-                    <StatusBanner
-                      tone="warning"
-                      title="Card Blocked"
-                      message={`Reason: ${getReasonLabel(card.blocked_reason_code, card.status_reason)}${
-                        card.blocked_reason_details ? ` — "${card.blocked_reason_details}"` : ''
-                      }. Use Manage Card to unblock it.`}
-                    />
-                  ) : null}
-
-                  {isLost ? (
-                    <StatusBanner
-                      tone="error"
-                      title="Card Reported Lost"
-                      message="This card is permanently restricted and cannot be reactivated. Contact support for help."
-                    />
-                  ) : null}
-
-                  {card.status === 'inactive' ? (
-                    <StatusBanner
-                      tone="neutral"
-                      title="Card Deactivated"
-                      message="This card cannot be used for transit payments until reactivated."
-                    />
-                  ) : null}
-
-                  {!isLost ? (
-                    <View style={styles.cardControls}>
-                      {isActive && card.is_usable !== false ? (
-                        <PrimaryButton
-                          label="Show QR Pass"
-                          onPress={() => router.push('/passenger/qr' as never)}
-                          style={{ flex: 1 }}
+                  {/* Blocked Information Banner */}
+                  {isBlocked && (
+                    <View style={styles.blockedBanner}>
+                      <View style={styles.blockedBannerHeader}>
+                        <SymbolView
+                          name={{ ios: 'lock.slash.fill', android: 'lock', web: 'lock' }}
+                          size={16}
+                          tintColor={Monochrome.textPrimary}
                         />
-                      ) : null}
-                      <PrimaryButton
-                        label={isBusy ? 'Updating…' : 'Manage Card'}
-                        variant="secondary"
+                        <AppText style={styles.blockedBannerTitle}>Card Blocked</AppText>
+                      </View>
+                      <View style={styles.blockedReasonRow}>
+                        <AppText style={styles.blockedReasonKey}>Reason:</AppText>
+                        <AppText style={styles.blockedReasonVal}>
+                          {getReasonLabel(card.blocked_reason_code, card.status_reason)}
+                        </AppText>
+                      </View>
+                      {Boolean(card.blocked_reason_details) && (
+                        <View style={styles.blockedDetailsBox}>
+                          <AppText style={styles.blockedDetailsText}>&quot;{card.blocked_reason_details}&quot;</AppText>
+                        </View>
+                      )}
+                      {Boolean(card.blocked_at) && (
+                        <AppText style={styles.blockedDateText}>
+                          Blocked on: {new Date(card.blocked_at!).toLocaleString()}
+                        </AppText>
+                      )}
+                      <AppText style={styles.blockedHelperText}>
+                        This card is disabled from transit taps and fare payments. Use Manage Card to unblock it if you are authorized.
+                      </AppText>
+                    </View>
+                  )}
+
+                  {isLost && (
+                    <View style={styles.blockedBanner}>
+                      <View style={styles.blockedBannerHeader}>
+                        <SymbolView
+                          name={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
+                          size={16}
+                          tintColor={Monochrome.textPrimary}
+                        />
+                        <AppText style={styles.blockedBannerTitle}>Card Reported Lost</AppText>
+                      </View>
+                      <AppText style={styles.blockedHelperText}>
+                        This card is permanently restricted and cannot be reactivated. Contact support to discuss next steps.
+                      </AppText>
+                    </View>
+                  )}
+
+                  {card.status === 'inactive' && (
+                    <View style={styles.blockedBanner}>
+                      <AppText style={styles.blockedBannerTitle}>Card Deactivated</AppText>
+                      <AppText style={styles.blockedHelperText}>
+                        This card cannot be used for transit payments until it is reactivated.
+                      </AppText>
+                    </View>
+                  )}
+
+                  {!isLost && (
+                    <View style={styles.cardControls}>
+                      <ControlButton
+                        label={isBusy ? 'Updating...' : 'Manage Card'}
+                        ios="slider.horizontal.3"
+                        android="settings"
                         disabled={isBusy}
+                        style={styles.manageCardButton}
                         onPress={() => openCardManagement(card)}
-                        style={{ flex: 1 }}
                       />
                     </View>
-                  ) : null}
+                  )}
+
+                  {isBusy && (
+                    <View style={styles.busyRow}>
+                      <ActivityIndicator size="small" color={Monochrome.textPrimary} />
+                      <AppText style={styles.busyText}>Updating card...</AppText>
+                    </View>
+                  )}
                 </View>
               );
             })}
           </View>
         ) : (
-          <EmptyState
-            icon={{ ios: 'wave.3.right', android: 'nfc', web: 'nfc' }}
-            title="No transit card"
-            description="Issue a Gantbya Pay transit card to your account and activate it for bus rides."
-            actionLabel="Issue Transit Card"
-            onAction={() => setRegisterModalVisible(true)}
-          />
+          <View style={styles.emptyCardBox}>
+            <View style={styles.emptyIconBox}>
+              <SymbolView
+                name={{ ios: 'wave.3.right', android: 'nfc', web: 'nfc' }}
+                size={30}
+                tintColor={Monochrome.textPrimary}
+              />
+            </View>
+            <AppText style={styles.emptyTitle}>No Transit Card</AppText>
+            <AppText style={styles.emptySubtitle}>
+              Issue a Tap &amp; Pay transit card to your account and activate it to start travelling.
+            </AppText>
+            <PrimaryButton
+              title="Issue Transit Card"
+              onPress={() => setRegisterModalVisible(true)}
+              style={styles.emptyAction}
+            />
+          </View>
         )}
       </ScrollView>
 
@@ -594,7 +634,7 @@ export default function CardsScreen() {
         visible={manageCardVisible}
         onClose={closeCardManagement}
         busy={actionLoadingId !== null}
-        title="Manage transit card"
+        title="Manage Transit Card"
         subtitle={
           cardToManage?.masked_code ||
           (cardToManage?.last_four
@@ -604,9 +644,8 @@ export default function CardsScreen() {
       >
         {cardToManage ? (
           <>
-            <AppText style={[styles.manageCardStatus, { color: theme.textSecondary }]}>
-              Status:{' '}
-              {cardToManage.status === 'inactive'
+            <AppText style={styles.manageCardStatus}>
+              Status: {cardToManage.status === 'inactive'
                 ? 'Deactivated'
                 : cardToManage.status_label || cardToManage.status}
             </AppText>
@@ -616,7 +655,6 @@ export default function CardsScreen() {
                   label="Show QR"
                   ios="qrcode"
                   android="qr_code"
-                  tint={theme.actionPrimary}
                   style={styles.manageAction}
                   onPress={() => {
                     closeCardManagement();
@@ -627,9 +665,9 @@ export default function CardsScreen() {
               {cardToManage.status === 'active' ? (
                 <ControlButton
                   label="Deactivate"
-                  ios="pause.circle"
+                  ios="pause.circle.fill"
                   android="pause_circle"
-                  tint={theme.textSecondary}
+                  tint={Monochrome.textSecondary}
                   disabled={actionLoadingId === cardToManage.id}
                   style={styles.manageAction}
                   onPress={() => handleDeactivatePress(cardToManage)}
@@ -638,9 +676,8 @@ export default function CardsScreen() {
               {cardToManage.status === 'inactive' || cardToManage.status === 'pending' ? (
                 <ControlButton
                   label="Activate"
-                  ios="play.circle"
+                  ios="play.circle.fill"
                   android="play_circle"
-                  tint={theme.actionPrimary}
                   disabled={actionLoadingId === cardToManage.id}
                   style={styles.manageAction}
                   onPress={() => handleActivatePress(cardToManage)}
@@ -649,9 +686,8 @@ export default function CardsScreen() {
               {cardToManage.status === 'blocked' ? (
                 <ControlButton
                   label="Unblock"
-                  ios="lock.open"
+                  ios="lock.open.fill"
                   android="lock_open"
-                  tint={theme.actionPrimary}
                   disabled={actionLoadingId === cardToManage.id}
                   style={styles.manageAction}
                   onPress={() => handleActivatePress(cardToManage)}
@@ -661,18 +697,18 @@ export default function CardsScreen() {
                 <>
                   <ControlButton
                     label="Block"
-                    ios="lock"
+                    ios="lock.fill"
                     android="lock"
-                    tint={theme.warning}
+                    tint={Monochrome.textSecondary}
                     disabled={actionLoadingId === cardToManage.id}
                     style={styles.manageAction}
                     onPress={() => handleOpenBlockModal(cardToManage)}
                   />
                   <ControlButton
                     label="Report Lost"
-                    ios="exclamationmark.triangle"
+                    ios="exclamationmark.triangle.fill"
                     android="warning"
-                    tint={theme.danger}
+                    tint={Monochrome.textMuted}
                     disabled={actionLoadingId === cardToManage.id}
                     style={styles.manageAction}
                     onPress={() => handleReportLostPress(cardToManage)}
@@ -680,23 +716,27 @@ export default function CardsScreen() {
                 </>
               ) : null}
             </View>
+            {cardToManage.status === 'lost' || cardToManage.status === 'expired' ? (
+              <AppText style={styles.manageCardNotice}>
+                No card actions are available for this status. Contact support if you need help.
+              </AppText>
+            ) : null}
             {actionLoadingId === cardToManage.id ? (
               <View style={styles.busyRow}>
-                <ActivityIndicator size="small" color={theme.actionPrimary} />
-                <AppText style={[styles.busyText, { color: theme.textSecondary }]}>
-                  Updating card…
-                </AppText>
+                <ActivityIndicator size="small" color={Monochrome.textPrimary} />
+                <AppText style={styles.busyText}>Updating card...</AppText>
               </View>
             ) : null}
           </>
         ) : null}
       </BottomSheet>
 
+      {/* Block Card Sheet */}
       <BottomSheet
         visible={blockModalVisible}
         onClose={handleCloseBlockModal}
         busy={blocking}
-        title="Block transit card"
+        title="Block Transit Card"
         subtitle={
           cardToBlock?.masked_code ||
           (cardToBlock?.last_four
@@ -705,27 +745,29 @@ export default function CardsScreen() {
         }
         footer={
           <View style={styles.blockActions}>
-            <PrimaryButton
-              label="Cancel"
-              variant="secondary"
+            <Pressable
               disabled={blocking}
               onPress={handleCloseBlockModal}
-              style={{ flex: 1 }}
-            />
-            <PrimaryButton
-              label="Confirm Block"
-              variant="danger"
-              loading={blocking}
+              style={[styles.modalButton, styles.cancelButton]}
+            >
+              <AppText style={styles.cancelButtonText}>Cancel</AppText>
+            </Pressable>
+
+            <Pressable
               disabled={blocking}
               onPress={handleConfirmBlockSubmit}
-              style={{ flex: 1 }}
-            />
+              style={[styles.modalButton, styles.confirmBlockButton, blocking && styles.buttonDisabled]}
+            >
+              {blocking ? (
+                <ActivityIndicator size="small" color={Monochrome.actionPrimaryText} />
+              ) : (
+                <AppText style={styles.confirmBlockButtonText}>Confirm Block</AppText>
+              )}
+            </Pressable>
           </View>
         }
       >
-        <AppText style={[styles.reasonSectionLabel, { color: theme.text }]}>
-          Select a reason
-        </AppText>
+        <AppText style={styles.reasonSectionLabel}>Select reason for blocking:</AppText>
 
         <View style={styles.reasonsList}>
           {BLOCK_REASONS.map((reason) => {
@@ -738,31 +780,16 @@ export default function CardsScreen() {
                   setSelectedReasonCode(reason.code);
                   setBlockError(null);
                 }}
-                style={[
-                  styles.reasonCard,
-                  {
-                    backgroundColor: isSelected ? theme.brandSoft : theme.surfaceSecondary,
-                    borderColor: isSelected ? theme.actionPrimary : theme.border,
-                  },
-                ]}
+                style={[styles.reasonCard, isSelected && styles.reasonCardSelected]}
               >
-                <View
-                  style={[
-                    styles.radioCircle,
-                    { borderColor: isSelected ? theme.actionPrimary : theme.border },
-                  ]}
-                >
-                  {isSelected ? (
-                    <View style={[styles.radioInner, { backgroundColor: theme.actionPrimary }]} />
-                  ) : null}
+                <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
+                  {isSelected && <View style={styles.radioInner} />}
                 </View>
                 <View style={styles.reasonTextWrap}>
-                  <AppText style={[styles.reasonLabelText, { color: theme.text }]}>
+                  <AppText style={[styles.reasonLabelText, isSelected && styles.reasonLabelTextSelected]}>
                     {reason.label}
                   </AppText>
-                  <AppText style={[styles.reasonDescText, { color: theme.textSecondary }]}>
-                    {reason.desc}
-                  </AppText>
+                  <AppText style={styles.reasonDescText}>{reason.desc}</AppText>
                 </View>
               </Pressable>
             );
@@ -770,19 +797,15 @@ export default function CardsScreen() {
         </View>
 
         <View style={styles.field}>
-          <AppText style={[styles.fieldLabel, { color: theme.text }]}>
+          <AppText style={styles.fieldLabel}>
             {selectedReasonCode === 'other'
-              ? 'Reason explanation (required)'
-              : 'Additional details (optional)'}
+              ? 'Reason Explanation (Required)'
+              : 'Additional Details (Optional)'}
           </AppText>
           <AppTextInput
             style={[
               styles.textArea,
-              {
-                backgroundColor: theme.surfaceSecondary,
-                borderColor: theme.border,
-                color: theme.text,
-              },
+              selectedReasonCode === 'other' && !reasonDetailsInput.trim() && styles.inputWarning,
             ]}
             value={reasonDetailsInput}
             onChangeText={(val) => {
@@ -791,38 +814,57 @@ export default function CardsScreen() {
             }}
             placeholder={
               selectedReasonCode === 'other'
-                ? 'Explain why you are blocking this card'
-                : 'Add optional context'
+                ? 'Please explain why you are blocking this card...'
+                : 'Provide any additional context or incident details...'
             }
-            placeholderTextColor={theme.textMuted}
+            placeholderTextColor={Monochrome.textMuted}
             multiline
             numberOfLines={3}
             editable={!blocking}
           />
         </View>
 
-        {blockError ? <StatusBanner tone="error" message={blockError} /> : null}
+        {blockError && (
+          <View style={styles.errorBanner}>
+            <SymbolView
+              name={{ ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' }}
+              size={16}
+              tintColor={Monochrome.textPrimary}
+            />
+            <AppText style={styles.errorText}>{blockError}</AppText>
+          </View>
+        )}
       </BottomSheet>
 
+      {/* Issue Card Sheet */}
       <BottomSheet
         visible={registerModalVisible}
         onClose={() => setRegisterModalVisible(false)}
         busy={registering}
-        title="Issue transit card"
+        title="Issue Transit Card"
         footer={
           <PrimaryButton
-            label={registering ? 'Issuing…' : 'Issue Card'}
-            loading={registering}
+            title={registering ? 'Issuing...' : 'Issue Card'}
             onPress={handleRegisterSubmit}
             disabled={registering}
           />
         }
       >
         <View style={styles.form}>
-          <AppText style={[styles.fieldHelp, { color: theme.textSecondary }]}>
-            Issue a Gantbya Pay transit card to your account. You can activate it right after.
+          <AppText style={styles.fieldHelp}>
+            Issue a Tap &amp; Pay transit card to your account. You can activate it after it appears here.
           </AppText>
-          {registerError ? <StatusBanner tone="error" message={registerError} /> : null}
+
+          {registerError && (
+            <View style={styles.errorBanner}>
+              <SymbolView
+                name={{ ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' }}
+                size={16}
+                tintColor={Monochrome.textPrimary}
+              />
+              <AppText style={styles.errorText}>{registerError}</AppText>
+            </View>
+          )}
         </View>
       </BottomSheet>
     </View>
@@ -830,34 +872,92 @@ export default function CardsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  issueHeaderBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radius.medium,
+  container: {
+    flex: 1,
+    backgroundColor: Monochrome.background,
   },
-  issueHeaderText: {
-    color: '#FFFFFF',
-    fontFamily: FontFamilies.semiBold,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+    backgroundColor: Monochrome.surfacePrimary,
+    borderBottomWidth: 1,
+    borderBottomColor: Monochrome.border,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Monochrome.textPrimary,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: Monochrome.textMuted,
+    marginTop: 2,
+  },
+  addCardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    backgroundColor: Monochrome.actionPrimary,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 19,
+  },
+  addCardButtonText: {
+    color: Monochrome.actionPrimaryText,
     fontSize: 13,
+    fontWeight: '700',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    gap: 16,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+    gap: Spacing.four,
+  },
+  loadingBox: {
+    padding: Spacing.six,
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  loadingText: {
+    color: Monochrome.textSecondary,
+    fontSize: 14,
   },
   cardsContainer: {
-    gap: 16,
+    gap: Spacing.four,
   },
   cardItem: {
-    gap: 14,
+    gap: Spacing.three,
   },
+
+  /* ---------- NFC card ---------- */
   nfcCardVisual: {
-    minHeight: 196,
-    borderRadius: Radius.large,
+    minHeight: 210,
+    borderRadius: 24,
     padding: 20,
     justifyContent: 'space-between',
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.25,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+      },
+      android: { elevation: 6 },
+      default: {},
+    }),
   },
+  ring: {
+    position: 'absolute',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: CARD.ring,
+  },
+  ringOne: { width: 180, height: 180, top: -60, right: -50 },
+  ringTwo: { width: 260, height: 260, top: -100, right: -90 },
+  ringThree: { width: 340, height: 340, top: -140, right: -130 },
   cardVisualTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -865,21 +965,21 @@ const styles = StyleSheet.create({
   },
   cardBrand: {
     color: CARD.textPrimary,
-    fontFamily: FontFamilies.bold,
-    fontSize: 14,
-    letterSpacing: 1.2,
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: 1.6,
   },
   cardType: {
     color: CARD.textSecondary,
-    fontFamily: FontFamilies.medium,
     fontSize: 10,
-    letterSpacing: 1.4,
-    marginTop: 2,
+    fontWeight: '600',
+    letterSpacing: 1.8,
+    marginTop: 3,
   },
   chip: {
-    width: 40,
-    height: 30,
-    borderRadius: 6,
+    width: 44,
+    height: 33,
+    borderRadius: 7,
     backgroundColor: CARD.chip,
     overflow: 'hidden',
     alignItems: 'center',
@@ -890,7 +990,7 @@ const styles = StyleSheet.create({
   },
   chipLineH1: {
     position: 'absolute',
-    top: 10,
+    top: 11,
     left: 0,
     right: 0,
     height: 1,
@@ -898,7 +998,7 @@ const styles = StyleSheet.create({
   },
   chipLineH2: {
     position: 'absolute',
-    top: 20,
+    top: 22,
     left: 0,
     right: 0,
     height: 1,
@@ -912,11 +1012,10 @@ const styles = StyleSheet.create({
     backgroundColor: CARD.chipLine,
   },
   cardVisualNumber: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 17,
-    letterSpacing: 1.8,
+    fontSize: 18,
+    letterSpacing: 2,
     color: CARD.textPrimary,
-    fontVariant: ['tabular-nums'],
+    fontWeight: '700',
   },
   dimText: {
     color: CARD.textSecondary,
@@ -931,16 +1030,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardVisualLabelSmall: {
-    fontFamily: FontFamilies.medium,
     fontSize: 9,
-    letterSpacing: 1.2,
+    letterSpacing: 1.6,
     color: CARD.textMuted,
+    fontWeight: '600',
   },
   cardVisualName: {
-    fontFamily: FontFamilies.semiBold,
     fontSize: 14,
     color: CARD.textPrimary,
-    marginTop: 2,
+    fontWeight: '700',
+    marginTop: 3,
   },
   visualBadge: {
     flexDirection: 'row',
@@ -949,7 +1048,7 @@ const styles = StyleSheet.create({
     backgroundColor: CARD.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: Radius.pill,
+    borderRadius: 12,
   },
   statusDot: {
     width: 6,
@@ -958,39 +1057,112 @@ const styles = StyleSheet.create({
   },
   visualBadgeText: {
     color: CARD.textPrimary,
-    fontFamily: FontFamilies.semiBold,
     fontSize: 10,
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
+
+  /* ---------- Blocked banner ---------- */
+  blockedBanner: {
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderRadius: 16,
+    padding: Spacing.three,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+    gap: 6,
+  },
+  blockedBannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  blockedBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Monochrome.textPrimary,
+  },
+  blockedReasonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  blockedReasonKey: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Monochrome.textMuted,
+  },
+  blockedReasonVal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Monochrome.textPrimary,
+  },
+  blockedDetailsBox: {
+    backgroundColor: Monochrome.surfaceElevated,
+    padding: 8,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: Monochrome.borderLight,
+  },
+  blockedDetailsText: {
+    fontSize: 12,
+    color: Monochrome.textSecondary,
+    fontStyle: 'italic',
+  },
+  blockedDateText: {
+    fontSize: 11,
+    color: Monochrome.textMuted,
+  },
+  blockedHelperText: {
+    fontSize: 12,
+    color: Monochrome.textSecondary,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+
+  /* ---------- Controls ---------- */
   cardControls: {
     flexDirection: 'row',
-    gap: 10,
+    gap: Spacing.two,
+  },
+  manageCardButton: {
+    flex: 1,
   },
   manageCardStatus: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 13,
+    color: Monochrome.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
     marginBottom: Spacing.three,
+  },
+  manageCardNotice: {
+    color: Monochrome.textMuted,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: Spacing.three,
   },
   manageActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: Spacing.two,
   },
   manageAction: {
-    minWidth: '47%',
     flex: 1,
+    minWidth: '46%',
   },
   controlBtn: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 14,
-    borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
   },
   controlBtnText: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
+    fontSize: 11,
+    fontWeight: '600',
+    color: Monochrome.textPrimary,
     textAlign: 'center',
   },
   busyRow: {
@@ -998,133 +1170,256 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 12,
   },
   busyText: {
     fontSize: 12,
+    color: Monochrome.textSecondary,
   },
+
+  /* ---------- Empty state ---------- */
+  emptyCardBox: {
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderRadius: 22,
+    padding: Spacing.six,
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+  },
+  emptyIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Monochrome.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Monochrome.textPrimary,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: Monochrome.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  emptyAction: {
+    width: '100%',
+    marginTop: Spacing.two,
+  },
+
+  /* ---------- Bottom sheet ---------- */
   sheetRoot: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.7)',
   },
   sheet: {
-    borderTopLeftRadius: Radius.sheet,
-    borderTopRightRadius: Radius.sheet,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
+    backgroundColor: Monochrome.surfacePrimary,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+    paddingHorizontal: Spacing.four,
     paddingTop: 10,
   },
   sheetHandle: {
     alignSelf: 'center',
-    width: 36,
+    width: 40,
     height: 4,
     borderRadius: 2,
-    marginBottom: 12,
+    backgroundColor: Monochrome.borderLight,
+    marginBottom: Spacing.three,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: Spacing.three,
     gap: 12,
   },
   modalHeaderText: {
     flex: 1,
   },
   modalTitle: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 18,
+    fontSize: 19,
+    fontWeight: '800',
+    color: Monochrome.textPrimary,
   },
   modalSubtitle: {
-    fontFamily: FontFamilies.regular,
     fontSize: 13,
+    color: Monochrome.textMuted,
     marginTop: 2,
   },
   sheetScroll: {
     flexShrink: 1,
   },
   sheetScrollContent: {
-    paddingBottom: 14,
+    paddingBottom: Spacing.three,
   },
   sheetFooter: {
-    paddingTop: 8,
+    paddingTop: Spacing.two,
   },
+
+  /* ---------- Block reasons ---------- */
   reasonSectionLabel: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: '700',
+    color: Monochrome.textPrimary,
     marginBottom: 8,
   },
   reasonsList: {
     gap: 8,
-    marginBottom: 14,
+    marginBottom: Spacing.three,
   },
   reasonCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
-    borderRadius: Radius.medium,
-    borderWidth: 1,
+    borderRadius: 14,
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderWidth: 1.5,
+    borderColor: Monochrome.border,
+  },
+  reasonCardSelected: {
+    borderColor: Monochrome.textPrimary,
+    backgroundColor: Monochrome.surfaceElevated,
   },
   radioCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 1.5,
+    borderColor: Monochrome.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  radioCircleSelected: {
+    borderColor: Monochrome.textPrimary,
+  },
   radioInner: {
-    width: 9,
-    height: 9,
+    width: 10,
+    height: 10,
     borderRadius: 5,
+    backgroundColor: Monochrome.textPrimary,
   },
   reasonTextWrap: {
     flex: 1,
   },
   reasonLabelText: {
-    fontFamily: FontFamilies.semiBold,
     fontSize: 14,
+    fontWeight: '600',
+    color: Monochrome.textSecondary,
+  },
+  reasonLabelTextSelected: {
+    color: Monochrome.textPrimary,
+    fontWeight: '700',
   },
   reasonDescText: {
-    fontFamily: FontFamilies.regular,
     fontSize: 12,
-    marginTop: 1,
+    color: Monochrome.textMuted,
+    marginTop: 2,
   },
+
+  /* ---------- Form ---------- */
   form: {
-    gap: 12,
+    gap: Spacing.three,
   },
   field: {
     gap: 6,
-    marginBottom: 12,
+    marginBottom: Spacing.three,
   },
   fieldLabel: {
-    fontFamily: FontFamilies.medium,
     fontSize: 13,
+    fontWeight: '600',
+    color: Monochrome.textPrimary,
   },
   fieldHelp: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 11,
+    color: Monochrome.textMuted,
+  },
+  input: {
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderRadius: 14,
+    paddingHorizontal: Spacing.three,
+    height: 50,
+    fontSize: 15,
+    color: Monochrome.textPrimary,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
   },
   textArea: {
-    borderRadius: Radius.medium,
-    paddingHorizontal: 14,
+    backgroundColor: Monochrome.surfaceSecondary,
+    borderRadius: 14,
+    paddingHorizontal: Spacing.three,
     paddingVertical: 10,
     minHeight: 80,
     textAlignVertical: 'top',
     fontSize: 14,
+    color: Monochrome.textPrimary,
     borderWidth: 1,
+    borderColor: Monochrome.border,
   },
+  inputWarning: {
+    borderColor: Monochrome.textPrimary,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Monochrome.surfaceElevated,
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: Spacing.three,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: Monochrome.textPrimary,
+    fontWeight: '500',
+  },
+
+  /* ---------- Footer buttons ---------- */
   blockActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    height: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelButton: {
+    backgroundColor: Monochrome.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Monochrome.border,
+  },
+  cancelButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Monochrome.textSecondary,
+  },
+  confirmBlockButton: {
+    backgroundColor: Monochrome.actionPrimary,
+  },
+  confirmBlockButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Monochrome.actionPrimaryText,
   },
   buttonDisabled: {
-    opacity: 0.5,
+    opacity: 0.6,
   },
 });

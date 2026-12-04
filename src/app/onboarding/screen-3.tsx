@@ -17,7 +17,7 @@ export default function OnboardingScreen3Route() {
       content={content}
       step={3}
       totalSteps={onboardingScreens.length}
-      buttonLabel="Get Started"
+      buttonLabel="Get Started with eYatra"
       onButtonPress={handleFinish}
       onSkip={handleFinish}
       onBack={() => router.back()}
