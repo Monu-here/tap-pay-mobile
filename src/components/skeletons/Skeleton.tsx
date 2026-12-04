@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   card: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,
     gap: Spacing.two,

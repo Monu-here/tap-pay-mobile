@@ -1,30 +1,24 @@
 :root {
   color-scheme: light dark;
-  --color-maroon: #780000;
-  --color-crimson: #c1121f;
-  --color-cream: #fdf0d5;
-  --color-navy: #003049;
-  --color-slate-blue: #669bbc;
-
-  --color-primary: #c1121f;
-  --color-primary-deep: #780000;
-  --color-secondary: #003049;
-  --color-background: #fdf0d5;
+  --color-primary: #0f7b4c;
+  --color-primary-deep: #0a5c38;
+  --color-primary-soft: #ecf7f1;
+  --color-secondary: #0f172a;
+  --color-background: #f8fafc;
   --color-surface: #ffffff;
-  --color-text: #003049;
-  --color-text-secondary: #385a6f;
-  --color-border: #e5d5ba;
-  --color-teal-soft: #f5e5c9;
-  --color-success: #1b8a5a;
-  --color-warning: #c27803;
-  --color-error: #c1121f;
-  --color-information: #669bbc;
-  --color-accent: #669bbc;
+  --color-surface-secondary: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-error: #dc2626;
+  --color-information: #0369a1;
   --font-display:
-    'PlusJakartaSans_400Regular', 'NotoSansDevanagari_400Regular', ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
+    'PlusJakartaSans_400Regular', 'NotoSansDevanagari_400Regular', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+  --font-rounded: 'SF Pro Rounded', ui-rounded, sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }

@@ -10,18 +10,21 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { AppText } from '@/components/typography/app-text';
 import { WalletSkeleton } from '@/components/skeletons/ScreenSkeletons';
-import { DriverColors, Palette, Spacing } from '@/constants/theme';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { SectionHeader } from '@/components/ui/section-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { IconSizes, Radius } from '@/constants/theme';
 import { FontFamilies } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import { useKeyboardDismissOnBlur } from '@/hooks/use-keyboard-dismiss-on-blur';
-import { getSession } from '@/features/auth/session';
 import { AddMoneyModal } from '@/features/passenger/components/AddMoneyModal';
 import {
   getDashboard,
@@ -37,20 +40,7 @@ type ActivityFilter = 'all' | 'fare' | 'load';
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   useKeyboardDismissOnBlur();
-  const baseTheme = useTheme();
-  const isDriver = getSession().user?.type === 'driver';
-  const theme = isDriver
-    ? {
-        ...baseTheme,
-        ...DriverColors,
-        text: DriverColors.textPrimary,
-        isDark: true,
-      }
-    : baseTheme;
-  const actionColor = isDriver ? DriverColors.actionPrimary : Palette.crimsonRed;
-  const topUpColors: [string, string] = isDriver
-    ? [DriverColors.actionPrimary, Palette.deepMaroon]
-    : [Palette.crimsonRed, Palette.deepMaroon];
+  const theme = useTheme();
 
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
@@ -109,7 +99,6 @@ export default function WalletScreen() {
     return () => cancelAnimationFrame(frame);
   }, [loadWalletData]);
 
-  // Client-side filtering for fast, responsive UI
   const filteredTransactions = transactions.filter((t) => {
     if (filter === 'fare') {
       return t.direction === 'debit' || t.type?.toLowerCase().includes('fare');
@@ -189,7 +178,7 @@ export default function WalletScreen() {
     }
 
     const lines = [
-      'eYatra Wallet Statement Summary',
+      'Gantbya Pay Wallet Statement',
       `Available Balance: ${wallet?.balance_formatted || 'Rs. 0.00'}`,
       `Total Top-ups (Credits): ${statementSummary?.total_credits?.formatted || 'Rs. 0.00'}`,
       `Total Fares (Debits): ${statementSummary?.total_debits?.formatted || 'Rs. 0.00'}`,
@@ -204,11 +193,11 @@ export default function WalletScreen() {
 
     try {
       await Share.share({
-        title: 'eYatra Wallet Statement',
+        title: 'Gantbya Pay Wallet Statement',
         message: lines.join('\n'),
       });
     } catch {
-      // User cancelled or share failed
+      // Cancelled
     }
   };
 
@@ -216,67 +205,73 @@ export default function WalletScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
 
-      {/* Branded Header */}
-      <LinearGradient
-        colors={['#003049', '#001824']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.headerGradient, { paddingTop: insets.top + 8 }]}
+      {/* Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            backgroundColor: theme.surfacePrimary,
+            borderBottomColor: theme.border,
+          },
+        ]}
       >
-        <View style={styles.headerRow}>
-          <View>
-            <AppText style={styles.headerSubtitle}>eYatra Wallet</AppText>
-            <AppText style={styles.headerTitle}>Account Statement</AppText>
-          </View>
-
-          <View style={styles.headerActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Share Statement"
-              onPress={shareStatement}
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                { opacity: pressed ? 0.7 : 1 },
-              ]}
-              hitSlop={8}
-            >
-              <SymbolView
-                name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
-                size={18}
-                tintColor={Palette.warmCream}
-              />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Refresh Statement"
-              onPress={() => void loadWalletData(true)}
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                { opacity: pressed ? 0.7 : 1 },
-              ]}
-              hitSlop={8}
-            >
-              <SymbolView
-                name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
-                size={18}
-                tintColor={Palette.warmCream}
-              />
-            </Pressable>
-          </View>
+        <View>
+          <AppText style={[styles.headerTitle, { color: theme.text }]}>Wallet</AppText>
+          <AppText style={[styles.headerSubtitle, { color: theme.textMuted }]}>
+            Balance &amp; statement
+          </AppText>
         </View>
-      </LinearGradient>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share Statement"
+            onPress={shareStatement}
+            style={({ pressed }) => [
+              styles.headerIconBtn,
+              { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+              pressed && styles.pressed,
+            ]}
+            hitSlop={8}
+          >
+            <SymbolView
+              name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+              size={IconSizes.small}
+              tintColor={theme.text}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh Statement"
+            onPress={() => void loadWalletData(true)}
+            style={({ pressed }) => [
+              styles.headerIconBtn,
+              { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+              pressed && styles.pressed,
+            ]}
+            hitSlop={8}
+          >
+            <SymbolView
+              name={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }}
+              size={IconSizes.small}
+              tintColor={theme.text}
+            />
+          </Pressable>
+        </View>
+      </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadWalletData(true)}
-            tintColor={actionColor}
+            tintColor={theme.actionPrimary}
           />
         }
       >
@@ -284,471 +279,309 @@ export default function WalletScreen() {
           <WalletSkeleton />
         ) : (
           <>
-        {/* Error notification if any */}
-        {loadError && (
-          <View
-            style={[
-              styles.errorCard,
-              {
-                backgroundColor: theme.isDark ? '#3D0D11' : '#FDF0D5',
-                borderColor: actionColor,
-              },
-            ]}
-          >
-            <SymbolView
-              name={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }}
-              size={18}
-              tintColor={actionColor}
-            />
-            <AppText style={[styles.errorText, { color: theme.text }]}>{loadError}</AppText>
-            <Pressable onPress={() => void loadWalletData(true)}>
-              <AppText style={styles.errorRetry}>Retry</AppText>
-            </Pressable>
-          </View>
-        )}
+            {loadError ? (
+              <StatusBanner
+                tone="error"
+                message={loadError}
+                actionLabel="Retry"
+                onAction={() => void loadWalletData(true)}
+              />
+            ) : null}
 
-        {/* Hero Balance Card */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: theme.isDark ? '#002235' : Palette.white,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <View style={styles.heroTop}>
-            <View>
-              <AppText style={[styles.heroLabel, { color: theme.textSecondary }]}>
-                Available Balance
-              </AppText>
-              <AppText style={[styles.heroBalance, { color: theme.text }]}>
-                {availableBalance}
-              </AppText>
+            {/* Balance & Summary */}
+            <View
+              style={[
+                styles.balancePanel,
+                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+              ]}
+            >
+              <View style={styles.heroTop}>
+                <View style={styles.heroCopy}>
+                  <AppText style={[styles.heroLabel, { color: theme.textSecondary }]}>
+                    Available balance
+                  </AppText>
+                  <AppText style={[styles.heroBalance, { color: theme.text }]}>
+                    {availableBalance}
+                  </AppText>
+                </View>
+
+                <PrimaryButton
+                  label="Top Up"
+                  onPress={() => setAddMoneyVisible(true)}
+                  leadingIcon={
+                    <SymbolView
+                      name={{ ios: 'plus', android: 'add', web: 'add' }}
+                      size={IconSizes.small}
+                      tintColor="#FFFFFF"
+                    />
+                  }
+                  style={styles.topUpButton}
+                />
+              </View>
+
+              <View style={[styles.summaryDivider, { backgroundColor: theme.border }]} />
+
+              <View style={styles.statsRow}>
+                <View style={styles.statColumn}>
+                  <AppText style={[styles.statLabel, { color: theme.textMuted }]}>
+                    Total inflow
+                  </AppText>
+                  <AppText style={[styles.statValue, { color: theme.success }]}>
+                    {statementSummary?.total_credits?.formatted || 'Rs. 0.00'}
+                  </AppText>
+                </View>
+
+                <View style={[styles.statVerticalDivider, { backgroundColor: theme.border }]} />
+
+                <View style={styles.statColumn}>
+                  <AppText style={[styles.statLabel, { color: theme.textMuted }]}>
+                    Fares &amp; debits
+                  </AppText>
+                  <AppText style={[styles.statValue, { color: theme.text }]}>
+                    {statementSummary?.total_debits?.formatted || 'Rs. 0.00'}
+                  </AppText>
+                </View>
+              </View>
             </View>
 
+            {/* Rewards Row */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Add Money"
-              onPress={() => setAddMoneyVisible(true)}
+              accessibilityLabel="Open rewards"
+              onPress={() => router.push('/passenger/rewards')}
               style={({ pressed }) => [
-                styles.topUpButton,
-                { transform: [{ scale: pressed ? 0.96 : 1 }] },
+                styles.rewardsRow,
+                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                pressed && { backgroundColor: theme.surfaceSecondary },
               ]}
             >
-              <LinearGradient
-                colors={topUpColors}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.topUpGradient}
-              >
+              <View style={[styles.rewardsIconBox, { backgroundColor: theme.brandSoft }]}>
                 <SymbolView
-                  name={{ ios: 'plus.circle.fill', android: 'add_circle', web: 'add_circle' }}
-                  size={16}
-                  tintColor={Palette.white}
+                  name={{ ios: 'gift', android: 'redeem', web: 'redeem' }}
+                  size={IconSizes.medium}
+                  tintColor={theme.actionPrimary}
                 />
-                <AppText style={styles.topUpText}>Top Up</AppText>
-              </LinearGradient>
-            </Pressable>
-          </View>
-
-          {/* Quick 2-Column Summary Stats */}
-          <View
-            style={[
-              styles.statsGrid,
-              {
-                backgroundColor: theme.isDark ? '#001A29' : '#FAF4EB',
-                borderColor: theme.isDark ? '#154766' : '#E5D5BA',
-              },
-            ]}
-          >
-            <View style={styles.statColumn}>
-              <View style={styles.statIconRow}>
-                <View style={[styles.statDot, { backgroundColor: '#1B8A5A' }]} />
-                <AppText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                  Total Inflow
+              </View>
+              <View style={styles.rewardsCopy}>
+                <AppText style={[styles.rewardsTitle, { color: theme.text }]}>
+                  Reward points
+                </AppText>
+                <AppText style={[styles.rewardsSub, { color: theme.textSecondary }]}>
+                  Convert earned fare points into wallet balance
                 </AppText>
               </View>
-              <AppText style={[styles.statValue, { color: '#1B8A5A' }]}>
-                {statementSummary?.total_credits?.formatted || 'Rs. 0.00'}
-              </AppText>
-            </View>
-
-            <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
-
-            <View style={styles.statColumn}>
-              <View style={styles.statIconRow}>
-                <View style={[styles.statDot, { backgroundColor: actionColor }]} />
-                <AppText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                  Total Fares
-                </AppText>
-              </View>
-              <AppText style={[styles.statValue, { color: actionColor }]}>
-                {statementSummary?.total_debits?.formatted || 'Rs. 0.00'}
-              </AppText>
-            </View>
-          </View>
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open rewards"
-          onPress={() => router.push('/passenger/rewards')}
-          style={({ pressed }) => ({
-            marginTop: 16,
-            marginHorizontal: 2,
-            padding: 16,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: theme.border,
-            backgroundColor: theme.isDark ? '#002235' : '#FFF8EA',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <SymbolView
-              name={{ ios: 'sparkles', android: 'stars', web: 'stars' }}
-              size={24}
-              tintColor={actionColor}
-            />
-            <View>
-              <AppText style={{ color: theme.text, fontSize: 16, fontWeight: '700' }}>Rewards</AppText>
-              <AppText style={{ color: theme.textSecondary, fontSize: 12 }}>View points and convert them to wallet credit</AppText>
-            </View>
-          </View>
-          <SymbolView
-            name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-            size={18}
-            tintColor={theme.textSecondary}
-          />
-        </Pressable>
-
-        {/* Clean Filter Segment Bar */}
-        <View style={styles.filterSection}>
-          <View
-            style={[
-              styles.segmentContainer,
-              {
-                backgroundColor: theme.isDark ? '#002235' : '#FAF4EB',
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            {(
-              [
-                ['all', 'All Activity'],
-                ['fare', 'Bus Fares'],
-                ['load', 'Top-ups'],
-              ] as const
-            ).map(([key, label]) => {
-              const active = filter === key;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => setFilter(key)}
-                  style={[
-                    styles.segmentButton,
-                    active && [
-                      styles.segmentActive,
-                      {
-                        backgroundColor: theme.isDark ? '#0A3F5E' : Palette.white,
-                        borderColor: active ? actionColor : 'transparent',
-                      },
-                    ],
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.segmentText,
-                      {
-                        color: active
-                          ? actionColor
-                          : theme.isDark
-                          ? Palette.slateBlue
-                          : '#5E7487',
-                        fontFamily: active ? FontFamilies.bold : FontFamilies.medium,
-                      },
-                    ]}
-                  >
-                    {label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Quick Date Range Chips */}
-          <View style={styles.rangeRow}>
-            <AppText style={[styles.rangeLabel, { color: theme.textSecondary }]}>
-              Period:
-            </AppText>
-
-            <Pressable
-              onPress={() => void handleApplyRange('all')}
-              style={[
-                styles.rangeChip,
-                {
-                  backgroundColor:
-                    rangeFilter === 'all'
-                      ? isDriver ? DriverColors.actionPrimary : Palette.prussianNavy
-                      : theme.isDark
-                      ? '#002235'
-                      : '#FFFFFF',
-                  borderColor: rangeFilter === 'all' ? isDriver ? DriverColors.actionPrimary : Palette.prussianNavy : theme.border,
-                },
-              ]}
-            >
-              <AppText
-                style={[
-                  styles.rangeChipText,
-                  {
-                    color: rangeFilter === 'all' ? isDriver ? '#FFFFFF' : Palette.warmCream : theme.textSecondary,
-                  },
-                ]}
-              >
-                All Time
-              </AppText>
+              <SymbolView
+                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                size={IconSizes.xs}
+                tintColor={theme.textMuted}
+              />
             </Pressable>
 
-            <Pressable
-              onPress={() => void handleApplyRange('30days')}
-              style={[
-                styles.rangeChip,
-                {
-                  backgroundColor:
-                    rangeFilter === '30days'
-                      ? isDriver ? DriverColors.actionPrimary : Palette.prussianNavy
-                      : theme.isDark
-                      ? '#002235'
-                      : '#FFFFFF',
-                  borderColor: rangeFilter === '30days' ? isDriver ? DriverColors.actionPrimary : Palette.prussianNavy : theme.border,
-                },
-              ]}
-            >
-              <AppText
+            {/* Filter & Period Controls */}
+            <View style={styles.filterSection}>
+              <View
                 style={[
-                  styles.rangeChipText,
-                  {
-                    color:
-                      rangeFilter === '30days' ? isDriver ? '#FFFFFF' : Palette.warmCream : theme.textSecondary,
-                  },
+                  styles.segmentContainer,
+                  { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
                 ]}
               >
-                Last 30 Days
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Transactions List */}
-        <View style={styles.sectionHeaderRow}>
-          <AppText style={[styles.sectionTitle, { color: theme.text }]}>
-            Transactions ({filteredTransactions.length})
-          </AppText>
-
-          {statementLoading && (
-            <ActivityIndicator size="small" color={actionColor} />
-          )}
-        </View>
-
-        {loading && !refreshing ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={actionColor} />
-            <AppText style={[styles.centerMutedText, { color: theme.textSecondary }]}>
-              Loading statement entries...
-            </AppText>
-          </View>
-        ) : filteredTransactions.length > 0 ? (
-          <View style={styles.listCard}>
-            {filteredTransactions.map((tx, idx) => {
-              const isCredit = tx.direction === 'credit';
-              const sign = isCredit ? '+' : '-';
-              const amountFormatted = (tx.amount_minor / 100).toFixed(2);
-              const isLast = idx === filteredTransactions.length - 1;
-
-              // Format date nicely
-              let dateDisplay = tx.created_at;
-              try {
-                const dateObj = new Date(tx.created_at);
-                dateDisplay = dateObj.toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                });
-              } catch {
-                // keep original string
-              }
-
-              return (
-                <Pressable
-                  key={tx.reference || tx.id}
-                  onPress={() => router.push(`/wallet/transaction/${tx.reference}` as any)}
-                  style={({ pressed }) => [
-                    styles.txRow,
-                    !isLast && [styles.txDivider, { borderBottomColor: theme.borderLight }],
-                    {
-                      backgroundColor: pressed
-                        ? theme.isDark
-                          ? '#002B42'
-                          : isDriver ? DriverColors.surfaceSecondary : '#FBF5EB'
-                        : theme.isDark
-                        ? '#002235'
-                        : Palette.white,
-                    },
-                  ]}
-                >
-                  {/* Direction / Category Icon */}
-                  <View
-                    style={[
-                      styles.txIconBox,
-                      {
-                        backgroundColor: isCredit
-                          ? 'rgba(27, 138, 90, 0.12)'
-                          : 'rgba(193, 18, 31, 0.1)',
-                      },
-                    ]}
-                  >
-                    <SymbolView
-                      name={
-                        isCredit
-                          ? { ios: 'arrow.down.left', android: 'arrow_downward', web: 'arrow_downward' }
-                          : { ios: 'bus.fill', android: 'directions_bus', web: 'directions_bus' }
-                      }
-                      size={18}
-                      tintColor={isCredit ? '#1B8A5A' : actionColor}
-                    />
-                  </View>
-
-                  {/* Transaction Details */}
-                  <View style={styles.txInfo}>
-                    <AppText
-                      style={[styles.txTitle, { color: theme.text }]}
-                      numberOfLines={1}
-                    >
-                      {tx.description || (isCredit ? 'Wallet Top-up' : 'Public Bus Fare')}
-                    </AppText>
-
-                    <View style={styles.txMetaRow}>
-                      <AppText style={[styles.txDate, { color: theme.textMuted }]}>
-                        {dateDisplay}
-                      </AppText>
-                      <AppText style={[styles.txDot, { color: theme.border }]}>•</AppText>
-                      <AppText style={[styles.txRef, { color: theme.textMuted }]}>
-                        {tx.reference.slice(-8)}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Amount & Status Badge */}
-                  <View style={styles.txRight}>
-                    <AppText
+                {(
+                  [
+                    ['all', 'All'],
+                    ['fare', 'Fares'],
+                    ['load', 'Top-ups'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const active = filter === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => setFilter(key)}
                       style={[
-                        styles.txAmount,
-                        { color: isCredit ? '#1B8A5A' : actionColor },
-                      ]}
-                    >
-                      {sign}Rs. {amountFormatted}
-                    </AppText>
-
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        {
-                          backgroundColor:
-                            tx.status === 'successful' || tx.status === 'completed'
-                              ? 'rgba(27, 138, 90, 0.1)'
-                              : tx.status === 'pending'
-                              ? 'rgba(194, 120, 3, 0.12)'
-                              : 'rgba(193, 18, 31, 0.1)',
+                        styles.segmentButton,
+                        active && {
+                          backgroundColor: theme.surfacePrimary,
+                          borderColor: theme.border,
+                          borderWidth: StyleSheet.hairlineWidth,
                         },
                       ]}
                     >
                       <AppText
                         style={[
-                          styles.statusText,
+                          styles.segmentText,
                           {
-                            color:
-                              tx.status === 'successful' || tx.status === 'completed'
-                                ? '#1B8A5A'
-                                : tx.status === 'pending'
-                                ? '#C27803'
-                                : actionColor,
+                            color: active ? theme.actionPrimary : theme.textSecondary,
+                            fontFamily: active ? FontFamilies.semiBold : FontFamilies.medium,
                           },
                         ]}
                       >
-                        {tx.status}
+                        {label}
                       </AppText>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.emptyCard,
-              {
-                backgroundColor: theme.isDark ? '#002235' : Palette.white,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <View style={styles.emptyIconCircle}>
-              <SymbolView
-                name={{ ios: 'doc.text.magnifyingglass', android: 'receipt', web: 'receipt' }}
-                size={32}
-                tintColor={Palette.slateBlue}
-              />
-            </View>
-            <AppText style={[styles.emptyTitle, { color: theme.text }]}>
-              No Transactions Found
-            </AppText>
-            <AppText style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              {filter === 'all'
-                ? 'You have not made any wallet top-ups or bus rides yet.'
-                : `No ${filter === 'fare' ? 'bus fare' : 'top-up'} transactions in this period.`}
-            </AppText>
-            <Pressable
-              onPress={() => setAddMoneyVisible(true)}
-              style={styles.emptyButton}
-            >
-              <AppText style={styles.emptyButtonText}>Add Money to Wallet</AppText>
-            </Pressable>
-          </View>
-        )}
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-        {/* Load More Button */}
-        {transactionCursor && !loading && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={loadMoreTransactions}
-            disabled={statementLoading}
-            style={[
-              styles.loadMoreBtn,
-              {
-                backgroundColor: theme.isDark ? '#002235' : Palette.white,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            {statementLoading ? (
-              <ActivityIndicator size="small" color={actionColor} />
-            ) : (
-              <AppText style={[styles.loadMoreText, { color: theme.text }]}>
-                Load Previous Entries
-              </AppText>
-            )}
-          </Pressable>
-        )}
+              <View style={styles.rangeRow}>
+                <AppText style={[styles.rangeLabel, { color: theme.textMuted }]}>Period:</AppText>
+                {(
+                  [
+                    ['all', 'All time'],
+                    ['30days', 'Last 30 days'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const active = rangeFilter === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => void handleApplyRange(key)}
+                      style={[
+                        styles.rangeChip,
+                        {
+                          backgroundColor: active ? theme.brandSoft : theme.surfacePrimary,
+                          borderColor: active ? theme.actionPrimary : theme.border,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        style={[
+                          styles.rangeChipText,
+                          { color: active ? theme.brandText : theme.textSecondary },
+                        ]}
+                      >
+                        {label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Transactions Section */}
+            <View style={styles.listSection}>
+              <View style={styles.sectionHeaderRow}>
+                <SectionHeader title={`Transactions (${filteredTransactions.length})`} />
+                {statementLoading ? (
+                  <ActivityIndicator size="small" color={theme.actionPrimary} />
+                ) : null}
+              </View>
+
+              {filteredTransactions.length > 0 ? (
+                <View
+                  style={[
+                    styles.listCard,
+                    { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                  ]}
+                >
+                  {filteredTransactions.map((tx, idx) => {
+                    const isCredit = tx.direction === 'credit';
+                    const sign = isCredit ? '+' : '-';
+                    const amountFormatted = (tx.amount_minor / 100).toFixed(2);
+                    const isLast = idx === filteredTransactions.length - 1;
+
+                    let dateDisplay = tx.created_at;
+                    try {
+                      dateDisplay = new Date(tx.created_at).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      });
+                    } catch {
+                      // keep original
+                    }
+
+                    const statusTone =
+                      tx.status === 'successful' || tx.status === 'completed'
+                        ? 'success'
+                        : tx.status === 'pending'
+                          ? 'warning'
+                          : 'danger';
+
+                    return (
+                      <Pressable
+                        key={tx.reference || tx.id}
+                        onPress={() => router.push(`/wallet/transaction/${tx.reference}` as any)}
+                        style={({ pressed }) => [
+                          styles.txRow,
+                          !isLast && {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: theme.border,
+                          },
+                          pressed && { backgroundColor: theme.surfaceSecondary },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.txIconBox,
+                            {
+                              backgroundColor: isCredit
+                                ? theme.successSoft
+                                : theme.surfaceSecondary,
+                            },
+                          ]}
+                        >
+                          <SymbolView
+                            name={
+                              isCredit
+                                ? { ios: 'arrow.down.left', android: 'arrow_downward', web: 'arrow_downward' }
+                                : { ios: 'bus.fill', android: 'directions_bus', web: 'directions_bus' }
+                            }
+                            size={IconSizes.small}
+                            tintColor={isCredit ? theme.success : theme.textSecondary}
+                          />
+                        </View>
+
+                        <View style={styles.txInfo}>
+                          <AppText style={[styles.txTitle, { color: theme.text }]} numberOfLines={1}>
+                            {tx.description || (isCredit ? 'Wallet Top-up' : 'Public Bus Fare')}
+                          </AppText>
+                          <AppText style={[styles.txMeta, { color: theme.textMuted }]} numberOfLines={1}>
+                            {dateDisplay} · {tx.reference.slice(-8)}
+                          </AppText>
+                        </View>
+
+                        <View style={styles.txRight}>
+                          <AppText
+                            style={[
+                              styles.txAmount,
+                              { color: isCredit ? theme.success : theme.text },
+                            ]}
+                          >
+                            {sign}Rs. {amountFormatted}
+                          </AppText>
+                          <StatusBadge label={tx.status} tone={statusTone} />
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <EmptyState
+                  icon={{ ios: 'doc.text', android: 'receipt', web: 'receipt' }}
+                  title="No transactions found"
+                  description={
+                    filter === 'all'
+                      ? 'You have not made any wallet top-ups or bus rides yet.'
+                      : `No ${filter === 'fare' ? 'bus fare' : 'top-up'} entries for this period.`
+                  }
+                  actionLabel="Top Up Wallet"
+                  onAction={() => setAddMoneyVisible(true)}
+                />
+              )}
+
+              {transactionCursor && !loading ? (
+                <PrimaryButton
+                  label="Load Older Entries"
+                  variant="secondary"
+                  loading={statementLoading}
+                  onPress={loadMoreTransactions}
+                />
+              ) : null}
+            </View>
           </>
         )}
       </ScrollView>
 
-      {/* Add Money Modal */}
       <AddMoneyModal
         visible={addMoneyVisible}
         wallet={wallet}
@@ -763,28 +596,22 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerGradient: {
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-  },
-  headerRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  headerSubtitle: {
-    color: Palette.slateBlue,
-    fontFamily: FontFamilies.medium,
-    fontSize: 12,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitle: {
-    color: Palette.warmCream,
-    fontFamily: FontFamilies.extraBold,
+    fontFamily: FontFamilies.bold,
     fontSize: 22,
-    lineHeight: 28,
     letterSpacing: -0.3,
+  },
+  headerSubtitle: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
   },
   headerActions: {
     flexDirection: 'row',
@@ -794,141 +621,119 @@ const styles = StyleSheet.create({
   headerIconBtn: {
     width: 38,
     height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.72,
+  },
   scrollContent: {
-    padding: Spacing.four,
+    paddingHorizontal: 20,
+    paddingTop: 18,
     gap: 16,
   },
-  errorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 10,
-  },
-  errorText: {
-    flex: 1,
-    fontFamily: FontFamilies.medium,
-    fontSize: 13,
-  },
-  errorRetry: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 13,
-    color: Palette.crimsonRed,
-  },
-  heroCard: {
-    borderRadius: 20,
-    borderWidth: 1,
+  balancePanel: {
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 18,
-    gap: 16,
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    gap: 14,
   },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
+  },
+  heroCopy: {
+    flex: 1,
+    gap: 2,
   },
   heroLabel: {
     fontFamily: FontFamilies.medium,
     fontSize: 13,
-    marginBottom: 2,
   },
   heroBalance: {
-    fontFamily: FontFamilies.extraBold,
+    fontFamily: FontFamilies.bold,
     fontSize: 28,
     lineHeight: 34,
     letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   topUpButton: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    shadowColor: Palette.crimsonRed,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  topUpGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
+    minHeight: 42,
     paddingVertical: 10,
-    gap: 6,
+    paddingHorizontal: 14,
   },
-  topUpText: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 14,
-    color: Palette.white,
+  summaryDivider: {
+    height: StyleSheet.hairlineWidth,
   },
-  statsGrid: {
+  statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
   },
   statColumn: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
-  statIconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  statVerticalDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 32,
+    marginHorizontal: 14,
   },
   statLabel: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
   },
   statValue: {
-    fontFamily: FontFamilies.extraBold,
+    fontFamily: FontFamilies.semiBold,
     fontSize: 15,
+    fontVariant: ['tabular-nums'],
   },
-  statDivider: {
-    width: 1,
-    height: 30,
-    marginHorizontal: 12,
+  rewardsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  rewardsIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.small,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rewardsCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  rewardsTitle: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+  },
+  rewardsSub: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
   },
   filterSection: {
     gap: 10,
   },
   segmentContainer: {
     flexDirection: 'row',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 3,
+    padding: 4,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
   },
   segmentButton: {
     flex: 1,
     paddingVertical: 8,
+    borderRadius: Radius.small,
     alignItems: 'center',
-    borderRadius: 11,
-  },
-  segmentActive: {
-    borderWidth: 1,
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    justifyContent: 'center',
   },
   segmentText: {
     fontSize: 13,
@@ -937,157 +742,71 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 2,
   },
   rangeLabel: {
     fontFamily: FontFamilies.medium,
     fontSize: 12,
   },
   rangeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
   rangeChipText: {
-    fontFamily: FontFamilies.semiBold,
-    fontSize: 11,
+    fontFamily: FontFamilies.medium,
+    fontSize: 12,
+  },
+  listSection: {
+    gap: 10,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 17,
   },
   listCard: {
-    borderRadius: 18,
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
     gap: 12,
-  },
-  txDivider: {
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
   txIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.small,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   txInfo: {
     flex: 1,
-    gap: 3,
+    minWidth: 0,
+    gap: 2,
   },
   txTitle: {
     fontFamily: FontFamilies.semiBold,
     fontSize: 14,
-    lineHeight: 18,
   },
-  txMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  txDate: {
+  txMeta: {
     fontFamily: FontFamilies.regular,
-    fontSize: 11,
-  },
-  txDot: {
-    fontSize: 10,
-  },
-  txRef: {
-    fontSize: 11,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   txRight: {
     alignItems: 'flex-end',
     gap: 4,
+    flexShrink: 0,
   },
   txAmount: {
-    fontFamily: FontFamilies.extraBold,
-    fontSize: 15,
-  },
-  statusBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusText: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 10,
-    textTransform: 'capitalize',
-  },
-  centerBox: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
-  centerMutedText: {
-    fontFamily: FontFamilies.medium,
-    fontSize: 14,
-  },
-  emptyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 32,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(102, 155, 188, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  emptyTitle: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 16,
-  },
-  emptySubtitle: {
-    fontFamily: FontFamilies.regular,
-    fontSize: 13,
-    textAlign: 'center',
-    maxWidth: 260,
-    lineHeight: 18,
-  },
-  emptyButton: {
-    marginTop: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: Palette.crimsonRed,
-  },
-  emptyButtonText: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 13,
-    color: Palette.white,
-  },
-  loadMoreBtn: {
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadMoreText: {
     fontFamily: FontFamilies.semiBold,
-    fontSize: 13,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
   },
 });

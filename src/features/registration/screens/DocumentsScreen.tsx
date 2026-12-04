@@ -1,5 +1,3 @@
-import { AppText } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -12,8 +10,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppText } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { Brand, Spacing } from '@/constants/theme';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 import { DocumentUpload } from '../components/DocumentUpload';
 import { FormTextField } from '../components/FormTextField';
@@ -28,23 +31,19 @@ import type {
 type DocumentErrors = Record<string, string | undefined>;
 
 const USER_TYPE_TITLES: Record<Exclude<UserType, null>, string> = {
-  student: 'Student Details',
-  general: 'Identity Verification',
-  senior: 'Senior Citizen Details',
+  student: 'Student verification',
+  general: 'Identity verification',
+  senior: 'Senior citizen verification',
 };
 
 export function DocumentsScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const { data, setDocuments } = useRegistration();
   const userType = data.userType;
   const [errors, setErrors] = useState<DocumentErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  /**
-   * The context stores documents in a shape that depends on the user type, so
-   * the updater has to narrow before patching. Each branch validates that the
-   * guard holds and falls through to a no-op when the shape does not match.
-   */
   const updateDocuments = (patch: Partial<StudentDocuments & GeneralDocuments & SeniorDocuments>) => {
     if (!userType || !data.documents) return;
     setDocuments({ ...data.documents, ...patch } as StudentDocuments);
@@ -91,31 +90,45 @@ export function DocumentsScreen() {
 
   if (!userType || !data.documents) {
     return (
-      <View style={styles.centerContainer}>
-        <AppText style={styles.centerText}>Please select a user type first.</AppText>
-        <PrimaryButton label="Select User Type" onPress={() => router.replace('/register/user-type')} />
+      <View style={[styles.centerContainer, { backgroundColor: theme.background }]}>
+        <AppText style={[styles.centerText, { color: theme.textSecondary }]}>
+          Please select a passenger type first.
+        </AppText>
+        <PrimaryButton label="Select Passenger Type" onPress={() => router.replace('/register/user-type')} />
       </View>
     );
   }
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
 
       <View
         style={[
           styles.headerRow,
-          { paddingTop: insets.top + Spacing.two, paddingHorizontal: Spacing.four },
+          {
+            paddingTop: insets.top + Spacing.two,
+            paddingHorizontal: 20,
+            backgroundColor: theme.surfacePrimary,
+            borderBottomColor: theme.border,
+          },
         ]}
       >
         <AppBackButton fallbackHref="/register/user-type" />
         <View style={styles.stepIndicator}>
-          <AppText style={styles.stepLabel}>Step 3 of 7</AppText>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: "43%" }]} />
+          <AppText style={[styles.stepLabel, { color: theme.textSecondary }]}>
+            Step 3 of 5
+          </AppText>
+          <View style={[styles.progressTrack, { backgroundColor: theme.surfaceSecondary }]}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: '60%', backgroundColor: theme.actionPrimary },
+              ]}
+            />
           </View>
         </View>
       </View>
@@ -131,16 +144,18 @@ export function DocumentsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headingBlock}>
-          <AppText style={styles.title}>{USER_TYPE_TITLES[userType]}</AppText>
-          <AppText style={styles.subtitle}>
-            Provide your identity details so we can verify your account
+          <AppText style={[styles.title, { color: theme.text }]}>{USER_TYPE_TITLES[userType]}</AppText>
+          <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Provide your identity details so we can verify your account.
           </AppText>
         </View>
 
-        {userType === 'student' && (
+        {userType === 'student' ? (
           <>
             <View style={styles.section}>
-              <AppText style={styles.sectionTitle}>College Information</AppText>
+              <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+                College information
+              </AppText>
               <FormTextField
                 label="College Name"
                 placeholder="Enter your college name"
@@ -159,8 +174,12 @@ export function DocumentsScreen() {
               />
             </View>
 
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
             <View style={styles.section}>
-              <AppText style={styles.sectionTitle}>College ID Card</AppText>
+              <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+                College ID card
+              </AppText>
               <FormTextField
                 label="College ID Card Number"
                 placeholder="Enter ID card number"
@@ -187,11 +206,13 @@ export function DocumentsScreen() {
               />
             </View>
           </>
-        )}
+        ) : null}
 
-        {userType === 'general' && (
+        {userType === 'general' ? (
           <View style={styles.section}>
-            <AppText style={styles.sectionTitle}>Citizenship</AppText>
+            <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              Citizenship certificate
+            </AppText>
             <FormTextField
               label="Citizenship Certificate Number"
               placeholder="Enter certificate number"
@@ -209,17 +230,19 @@ export function DocumentsScreen() {
               required
             />
             <DocumentUpload
-              label="Citizenship Certificate Back Photo (if required)"
-              hint="Required when the reverse side holds important details"
+              label="Citizenship Certificate Back Photo (optional)"
+              hint="Include if the reverse side holds important details"
               value={(data.documents as GeneralDocuments).citizenshipBackPhoto}
               onChange={(image) => updateDocuments({ citizenshipBackPhoto: image })}
             />
           </View>
-        )}
+        ) : null}
 
-        {userType === 'senior' && (
+        {userType === 'senior' ? (
           <View style={styles.section}>
-            <AppText style={styles.sectionTitle}>Senior Citizen Card</AppText>
+            <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              Senior citizen card
+            </AppText>
             <FormTextField
               label="Senior Citizen Card Number"
               placeholder="Enter card number"
@@ -237,24 +260,17 @@ export function DocumentsScreen() {
               required
             />
             <DocumentUpload
-              label="Senior Citizen Card Back Photo (if required)"
-              hint="Required when the reverse side holds important details"
+              label="Senior Citizen Card Back Photo (optional)"
+              hint="Include if the reverse side holds important details"
               value={(data.documents as SeniorDocuments).seniorCardBackPhoto}
               onChange={(image) => updateDocuments({ seniorCardBackPhoto: image })}
             />
           </View>
-        )}
+        ) : null}
 
-        {formError && <AppText style={styles.formError}>{formError}</AppText>}
+        {formError ? <StatusBanner tone="error" message={formError} /> : null}
 
-        <View style={styles.footer}>
-          <PrimaryButton label="Continue" onPress={handleContinue} />
-          <AppBackButton
-            accessibilityLabel="Go to previous registration step"
-            fallbackHref="/register/user-type"
-            style={{ alignSelf: 'center' }}
-          />
-        </View>
+        <PrimaryButton label="Review Details" onPress={handleContinue} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -263,104 +279,71 @@ export function DocumentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Brand.white,
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: Brand.white,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
+    gap: 16,
+    paddingHorizontal: 20,
   },
   centerText: {
-    color: Brand.textSecondary,
     fontSize: 15,
     textAlign: 'center',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: Spacing.two,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Brand.inputBackground,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backIcon: {
-    fontSize: 18,
-    color: Brand.text,
-    fontWeight: '600',
+    gap: 14,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   stepIndicator: {
     flex: 1,
-    gap: Spacing.one,
+    gap: 6,
   },
   stepLabel: {
-    color: Brand.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: FontFamilies.medium,
+    fontSize: 12,
   },
   progressTrack: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
-    backgroundColor: Brand.divider,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: Brand.teal.primary,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-    gap: Spacing.four,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 20,
   },
   headingBlock: {
-    gap: Spacing.one,
+    gap: 4,
   },
   title: {
-    color: Brand.text,
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    fontFamily: FontFamilies.bold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    color: Brand.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
+    fontFamily: FontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 20,
   },
   section: {
-    gap: Spacing.three,
+    gap: 14,
   },
   sectionTitle: {
-    color: Brand.teal.text,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  formError: {
-    color: Brand.error,
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  footer: {
-    gap: Spacing.two,
-  },
-  backTextButton: {
-    paddingVertical: Spacing.two,
-    alignItems: 'center',
-  },
-  backText: {
-    color: Brand.textSecondary,
-    fontSize: 15,
-    fontWeight: '600',
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
 });

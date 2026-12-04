@@ -1,25 +1,15 @@
-import { AppText } from '@/components/typography/app-text';
-/**
- * Screen 7 — Registration success.
- *
- * Only reachable once both channels are verified: the guards redirect to
- * whichever channel is still outstanding, so this screen cannot be
- * skipped to.
- *
- * The signup request itself is made earlier, on the review screen
- * (`ReviewScreen`), so by the time the user arrives here the account
- * already exists and both contact channels are verified. This screen
- * confirms the outcome and returns the user to the login screen,
- * where they sign in with the credentials they just registered.
- */
-
 import { Redirect, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
+import { AppText } from '@/components/typography/app-text';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { Brand, Spacing } from '@/constants/theme';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 import { useRegistration } from '../RegistrationContext';
 import type { UserType } from '../types';
@@ -27,7 +17,7 @@ import { formatNepalPhone } from '../utils/phone';
 
 const USER_TYPE_LABELS: Record<UserType, string> = {
   student: 'Student',
-  general: 'General',
+  general: 'General Passenger',
   senior: 'Senior Citizen',
 };
 
@@ -35,13 +25,12 @@ const SUCCESS_SYMBOL = { ios: 'checkmark', android: 'check', web: 'check' } as c
 
 export function SuccessScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const { data, isChannelVerified, resetRegistration } = useRegistration();
 
   const emailVerified = isChannelVerified('email');
   const phoneVerified = isChannelVerified('phone');
 
-  // Guard: bounce to whichever channel still needs verifying. Declared
-  // after the hooks above so hook order stays stable across renders.
   if (!emailVerified) return <Redirect href="/register/email-otp" />;
   if (!phoneVerified) return <Redirect href="/register/phone-otp" />;
 
@@ -58,51 +47,63 @@ export function SuccessScreen() {
       style={[
         styles.container,
         {
+          backgroundColor: theme.background,
           paddingTop: insets.top + Spacing.five,
           paddingBottom: insets.bottom + Spacing.four,
-          paddingHorizontal: Spacing.four,
+          paddingHorizontal: 20,
         },
       ]}
     >
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <View style={styles.content}>
-        <View style={styles.badge}>
-          <SymbolView name={SUCCESS_SYMBOL} size={40} tintColor={Brand.white} />
+        <View style={[styles.badge, { backgroundColor: theme.actionPrimary }]}>
+          <SymbolView name={SUCCESS_SYMBOL} size={32} tintColor="#FFFFFF" />
         </View>
 
-        <AppText style={styles.title}>Contact details verified</AppText>
-        <AppText style={styles.subtitle}>
-          Your email and phone number have both been verified.
-        </AppText>
+        <View style={styles.headingBlock}>
+          <AppText style={[styles.title, { color: theme.text }]}>Account ready</AppText>
+          <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Your email and phone number have both been verified.
+          </AppText>
+        </View>
 
-        <View style={styles.card}>
-          <AppText style={styles.cardTitle}>Verified contacts</AppText>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surfacePrimary,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <AppText style={[styles.cardTitle, { color: theme.text, borderBottomColor: theme.border }]}>
+            Verified details
+          </AppText>
           <View style={styles.row}>
-            <AppText style={styles.rowLabel}>Email</AppText>
-            <AppText style={styles.rowValue} numberOfLines={1}>
+            <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Email</AppText>
+            <AppText style={[styles.rowValue, { color: theme.text }]} numberOfLines={1}>
               {personal.email.trim() || '—'}
             </AppText>
           </View>
           <View style={styles.row}>
-            <AppText style={styles.rowLabel}>Phone</AppText>
-            <AppText style={styles.rowValue}>
+            <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Phone</AppText>
+            <AppText style={[styles.rowValue, { color: theme.text }]}>
               {personal.phoneNumber.trim() ? formatNepalPhone(personal.phoneNumber) : '—'}
             </AppText>
           </View>
           <View style={styles.row}>
-            <AppText style={styles.rowLabel}>User type</AppText>
-            <AppText style={styles.rowValue}>{userTypeLabel}</AppText>
+            <AppText style={[styles.rowLabel, { color: theme.textMuted }]}>Passenger type</AppText>
+            <AppText style={[styles.rowValue, { color: theme.text }]}>{userTypeLabel}</AppText>
           </View>
         </View>
 
-        <View style={styles.notice}>
-          <AppText style={styles.noticeText}>
-            Your account has been created. Your identity documents are reviewed by our team
-            before your account is fully approved.
-          </AppText>
-        </View>
+        <StatusBanner
+          tone="info"
+          message="Your identity documents are under review. You can sign in to Gantbya Pay now."
+        />
       </View>
 
-      <PrimaryButton label="Done" onPress={handleDone} />
+      <PrimaryButton label="Sign In to Gantbya Pay" onPress={handleDone} />
     </View>
   );
 }
@@ -110,78 +111,62 @@ export function SuccessScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Brand.white,
   },
   content: {
     flex: 1,
     justifyContent: 'center',
-    gap: Spacing.three,
+    gap: 20,
   },
   badge: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: Brand.teal.primary,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: Spacing.two,
+  },
+  headingBlock: {
+    gap: 6,
+    alignItems: 'center',
   },
   title: {
-    color: Brand.text,
-    fontSize: 26,
-    fontWeight: '700',
+    fontFamily: FontFamilies.bold,
+    fontSize: 24,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   subtitle: {
-    color: Brand.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
+    fontFamily: FontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
   },
   card: {
-    marginTop: Spacing.two,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Brand.divider,
-    padding: Spacing.three,
-    gap: Spacing.two,
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    gap: 12,
   },
   cardTitle: {
-    color: Brand.text,
-    fontSize: 15,
-    fontWeight: '700',
-    borderBottomWidth: 1,
-    borderBottomColor: Brand.divider,
-    paddingBottom: Spacing.two,
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 10,
   },
   row: {
-    gap: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
   },
   rowLabel: {
-    color: Brand.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
   },
   rowValue: {
-    color: Brand.text,
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  notice: {
-    padding: Spacing.three,
-    borderRadius: 12,
-    backgroundColor: Brand.teal.light,
-    borderLeftWidth: 3,
-    borderLeftColor: Brand.teal.primary,
-  },
-  noticeText: {
-    color: Brand.teal.text,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '500',
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+    textAlign: 'right',
+    flex: 1,
   },
 });

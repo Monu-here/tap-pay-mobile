@@ -1,41 +1,39 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Palette } from '@/constants/theme';
 
-const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 600;
+import { useTheme } from '@/hooks/use-theme';
+
+const DURATION = 380;
 
 export function AnimatedSplashOverlay() {
+  const theme = useTheme();
   const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
 
   if (!visible) return null;
 
   const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
+    0: { opacity: 1 },
     100: {
       opacity: 0,
-      transform: [{ scale: 1.05 }],
-      easing: Easing.elastic(0.7),
+      easing: Easing.out(Easing.ease),
     },
   });
 
   const image = (
-    <View style={styles.logoWrapper}>
+    <View
+      style={[
+        styles.logoWrapper,
+        {
+          backgroundColor: theme.surfacePrimary,
+          borderColor: theme.border,
+        },
+      ]}
+    >
       <Image
         style={styles.image}
         source={require('@/assets/images/eyatra-logo.png')}
@@ -52,7 +50,8 @@ export function AnimatedSplashOverlay() {
           scheduleOnRN(setVisible, false);
         }
       })}
-      style={styles.splashOverlay}>
+      style={[styles.splashOverlay, { backgroundColor: theme.background }]}
+    >
       {image}
     </Animated.View>
   ) : (
@@ -62,112 +61,29 @@ export function AnimatedSplashOverlay() {
           setAnimate(true);
         });
       }}
-      style={styles.splashOverlay}>
+      style={[styles.splashOverlay, { backgroundColor: theme.background }]}
+    >
       {image}
     </View>
   );
 }
 
-const keyframe = new Keyframe({
-  0: {
-    transform: [{ scale: INITIAL_SCALE_FACTOR }],
-  },
-  100: {
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const logoKeyframe = new Keyframe({
-  0: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-  },
-  40: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-    easing: Easing.elastic(0.7),
-  },
-  100: {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const glowKeyframe = new Keyframe({
-  0: {
-    transform: [{ rotateZ: '0deg' }],
-  },
-  100: {
-    transform: [{ rotateZ: '7200deg' }],
-  },
-});
-
-export function AnimatedIcon() {
-  return (
-    <View style={styles.iconContainer}>
-      <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
-        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
-      </Animated.View>
-
-      <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
-      <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image
-          style={styles.image}
-          source={require('@/assets/images/eyatra-logo.png')}
-          contentFit="contain"
-        />
-      </Animated.View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  imageContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   logoWrapper: {
-    width: 96,
-    height: 96,
-    borderRadius: 24,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
-    backgroundColor: Palette.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  glow: {
-    width: 201,
-    height: 201,
-    position: 'absolute',
-  },
-  iconContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 128,
-    height: 128,
-    zIndex: 100,
   },
   image: {
-    width: 80,
-    height: 80,
-  },
-  background: {
-    borderRadius: 40,
-    backgroundColor: Palette.prussianNavy,
-    width: 128,
-    height: 128,
-    position: 'absolute',
+    width: 68,
+    height: 68,
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: Palette.prussianNavy,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,

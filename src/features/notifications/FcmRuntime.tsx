@@ -21,7 +21,7 @@ export function FcmRuntime() {
     if (!isFcmAvailable()) return;
 
     let mounted = true;
-    const unsubscribers: Array<() => void> = [];
+    const unsubscribers: (() => void)[] = [];
 
     const handleRemoteMessageOpen = async (remoteMessage: RemoteMessage) => {
       await restoreSession();
@@ -105,7 +105,7 @@ export function FcmRuntime() {
       // Foreground message handler
       const unsubscribeForeground = fcm.onMessage(messagingInstance, async (remoteMessage: RemoteMessage) => {
         if (!mounted) return;
-        const title = remoteMessage.notification?.title ?? 'Tap & Pay';
+        const title = remoteMessage.notification?.title ?? 'Gantbya Pay';
         const body = remoteMessage.notification?.body ?? 'New notification received.';
         console.log('FCM foreground message received:', { title, body, data: remoteMessage.data });
       });

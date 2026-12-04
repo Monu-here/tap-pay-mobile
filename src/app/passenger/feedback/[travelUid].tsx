@@ -1,7 +1,8 @@
-import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,20 +10,23 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Monochrome, Spacing } from '@/constants/theme';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { IconSizes, Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import { createIdempotencyKey } from '@/features/auth/services/apiClient';
 import { submitPassengerFeedback } from '@/features/passenger/services/passengerApi';
+import { useTheme } from '@/hooks/use-theme';
 
 const MAX_COMMENT_LENGTH = 1000;
 const RATING_LABELS = ['Very Poor', 'Poor', 'Average', 'Good', 'Excellent'];
 
 export default function PassengerFeedbackScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const { travelUid, busNumber, routeName, fare, ticketNumber } =
     useLocalSearchParams<{
       travelUid: string;
@@ -31,6 +35,7 @@ export default function PassengerFeedbackScreen() {
       fare?: string;
       ticketNumber?: string;
     }>();
+
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -71,9 +76,11 @@ export default function PassengerFeedbackScreen() {
       }
       setSubmitted(true);
     } catch (submitError) {
-      setError(submitError instanceof Error
-        ? submitError.message
-        : 'Feedback could not be submitted. You can retry or skip.');
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'Feedback could not be submitted. You can retry or skip.',
+      );
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -81,53 +88,74 @@ export default function PassengerFeedbackScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <KeyboardAvoidingView
         style={styles.keyboardAvoiding}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + Spacing.four },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.successBadge}>
+          <View style={[styles.successBadge, { backgroundColor: theme.actionPrimary }]}>
             <SymbolView
               name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-              size={20}
-              tintColor={Monochrome.actionPrimaryText}
+              size={IconSizes.medium}
+              tintColor="#FFFFFF"
             />
           </View>
-          <AppText style={styles.eyebrow}>PAYMENT COMPLETE</AppText>
-          <AppText style={styles.title}>{submitted ? 'Thank you for riding with us!' : 'How was your ride?'}</AppText>
-          <AppText style={styles.subtitle}>Your feedback helps us improve Tap &amp; Pay.</AppText>
+          <AppText style={[styles.eyebrow, { color: theme.actionPrimary }]}>
+            PAYMENT COMPLETE
+          </AppText>
+          <AppText style={[styles.title, { color: theme.text }]}>
+            {submitted ? 'Thank you for riding' : 'How was your ride?'}
+          </AppText>
+          <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Your feedback helps improve Gantbya Pay transit service.
+          </AppText>
 
-          {(routeName || busNumber || fare || ticketNumber) ? (
-            <View style={styles.tripSummary}>
-              {routeName ? <AppText style={styles.tripRoute}>{routeName}</AppText> : null}
-              <AppText style={styles.tripDetails}>
-                {[busNumber ? `Bus ${busNumber}` : null, fare, ticketNumber].filter(Boolean).join(' · ')}
+          {routeName || busNumber || fare || ticketNumber ? (
+            <View
+              style={[
+                styles.tripSummary,
+                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+              ]}
+            >
+              {routeName ? (
+                <AppText style={[styles.tripRoute, { color: theme.text }]}>{routeName}</AppText>
+              ) : null}
+              <AppText style={[styles.tripDetails, { color: theme.textMuted }]}>
+                {[busNumber ? `Bus ${busNumber}` : null, fare, ticketNumber]
+                  .filter(Boolean)
+                  .join(' · ')}
               </AppText>
             </View>
           ) : null}
 
           {submitted ? (
-            <View style={styles.submittedCard}>
-              <SymbolView
-                name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                size={44}
-                tintColor={Monochrome.actionPrimary}
-              />
-              <AppText style={styles.submittedTitle}>Feedback submitted</AppText>
-              <AppText style={styles.subtitle}>Thanks for helping us make every trip better.</AppText>
-            </View>
+            <StatusBanner
+              tone="success"
+              title="Feedback submitted"
+              message="Thank you for helping improve every journey."
+            />
           ) : (
             <>
-              <View style={styles.ratingCard}>
-                <AppText style={styles.sectionTitle}>Rate your experience</AppText>
+              <View
+                style={[
+                  styles.ratingCard,
+                  { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                ]}
+              >
+                <AppText style={[styles.sectionTitle, { color: theme.text }]}>
+                  Rate your experience
+                </AppText>
                 <View style={styles.starsRow}>
                   {RATING_LABELS.map((label, index) => {
                     const value = index + 1;
@@ -151,22 +179,26 @@ export default function PassengerFeedbackScreen() {
                             android: selected ? 'star' : 'star_outline',
                             web: selected ? 'star' : 'star_outline',
                           }}
-                          size={36}
-                          tintColor={selected ? Monochrome.actionPrimary : Monochrome.textMuted}
+                          size={32}
+                          tintColor={selected ? theme.actionPrimary : theme.textMuted}
                         />
                       </Pressable>
                     );
                   })}
                 </View>
-                <AppText style={styles.ratingLabel}>
+                <AppText style={[styles.ratingLabel, { color: theme.textSecondary }]}>
                   {rating > 0 ? RATING_LABELS[rating - 1] : 'Tap a star to rate'}
                 </AppText>
               </View>
 
-              <View style={styles.commentCard}>
+              <View style={styles.commentBlock}>
                 <View style={styles.commentHeading}>
-                  <AppText style={styles.sectionTitle}>Tell us more</AppText>
-                  <AppText style={styles.optionalLabel}>OPTIONAL</AppText>
+                  <AppText style={[styles.sectionTitle, { color: theme.text }]}>
+                    Additional comments
+                  </AppText>
+                  <AppText style={[styles.optionalLabel, { color: theme.textMuted }]}>
+                    Optional
+                  </AppText>
                 </View>
                 <AppTextInput
                   accessibilityLabel="Optional travel feedback"
@@ -175,56 +207,53 @@ export default function PassengerFeedbackScreen() {
                     setComment(value.slice(0, MAX_COMMENT_LENGTH));
                     setError(null);
                   }}
-                  placeholder="Tell us about your travel experience..."
-                  placeholderTextColor={Monochrome.textMuted}
+                  placeholder="Share details about the ride…"
+                  placeholderTextColor={theme.textMuted}
                   maxLength={MAX_COMMENT_LENGTH}
                   multiline
                   textAlignVertical="top"
-                  style={styles.commentInput}
+                  style={[
+                    styles.commentInput,
+                    {
+                      color: theme.text,
+                      backgroundColor: theme.surfacePrimary,
+                      borderColor: theme.border,
+                    },
+                  ]}
                 />
-                <AppText style={styles.characterCount}>{comment.length}/{MAX_COMMENT_LENGTH}</AppText>
+                <AppText style={[styles.characterCount, { color: theme.textMuted }]}>
+                  {comment.length}/{MAX_COMMENT_LENGTH}
+                </AppText>
               </View>
 
-              {error ? (
-                <View style={styles.errorCard}>
-                  <SymbolView
-                    name={{ ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' }}
-                    size={17}
-                    tintColor={Monochrome.textPrimary}
-                  />
-                  <AppText style={styles.errorText}>{error}</AppText>
-                </View>
-              ) : null}
+              {error ? <StatusBanner tone="error" message={error} /> : null}
             </>
           )}
 
           <View style={styles.actions}>
             {!submitted ? (
               <>
-                <Pressable
-                  accessibilityRole="button"
+                <PrimaryButton
+                  label="Skip"
+                  variant="secondary"
                   disabled={submitting || navigating}
                   onPress={continueToReceipt}
-                  style={[styles.skipButton, (submitting || navigating) && styles.disabled]}
-                >
-                  <AppText style={styles.skipText}>Skip</AppText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: rating === 0 || submitting || navigating }}
+                  style={{ minWidth: 96 }}
+                />
+                <PrimaryButton
+                  label="Submit Feedback"
+                  loading={submitting}
                   disabled={rating === 0 || submitting || navigating}
                   onPress={() => void submit()}
-                  style={[styles.submitButton, (rating === 0 || submitting || navigating) && styles.disabled]}
-                >
-                  {submitting
-                    ? <ActivityIndicator size="small" color={Monochrome.actionPrimaryText} />
-                    : <AppText style={styles.submitText}>Submit Feedback</AppText>}
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               </>
             ) : (
-              <Pressable accessibilityRole="button" onPress={continueToReceipt} style={styles.submitButton}>
-                <AppText style={styles.submitText}>Continue to Receipt</AppText>
-              </Pressable>
+              <PrimaryButton
+                label="Continue to Receipt"
+                onPress={continueToReceipt}
+                style={{ flex: 1 }}
+              />
             )}
           </View>
         </ScrollView>
@@ -234,14 +263,14 @@ export default function PassengerFeedbackScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Monochrome.background },
+  container: { flex: 1 },
   keyboardAvoiding: { flex: 1 },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.six,
-    gap: Spacing.three,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    gap: 16,
   },
   successBadge: {
     width: 48,
@@ -250,98 +279,64 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Monochrome.actionPrimary,
   },
-  eyebrow: { textAlign: 'center', color: Monochrome.actionPrimary, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
-  title: { textAlign: 'center', color: Monochrome.textPrimary, fontSize: 26, fontWeight: '900' },
-  subtitle: { textAlign: 'center', color: Monochrome.textSecondary, fontSize: 14, lineHeight: 21 },
-  tripSummary: {
-    alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: 12,
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
+  eyebrow: {
+    textAlign: 'center',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 11,
+    letterSpacing: 1,
   },
-  tripRoute: { color: Monochrome.textPrimary, fontWeight: '700', fontSize: 14 },
-  tripDetails: { marginTop: 4, color: Monochrome.textMuted, fontSize: 11, textAlign: 'center' },
-  ratingCard: {
-    alignItems: 'center',
-    padding: Spacing.four,
-    gap: Spacing.two,
-    borderRadius: 16,
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
+  title: {
+    textAlign: 'center',
+    fontFamily: FontFamilies.bold,
+    fontSize: 24,
   },
-  sectionTitle: { color: Monochrome.textPrimary, fontSize: 15, fontWeight: '800' },
-  starsRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two, marginTop: Spacing.two },
-  starButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  ratingLabel: { minHeight: 18, color: Monochrome.textSecondary, fontSize: 13, fontWeight: '700' },
-  commentCard: {
-    padding: Spacing.three,
-    borderRadius: 14,
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  commentHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.two },
-  optionalLabel: { color: Monochrome.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  commentInput: {
-    minHeight: 112,
-    padding: Spacing.three,
-    borderRadius: 10,
-    color: Monochrome.textPrimary,
-    backgroundColor: Monochrome.background,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
+  subtitle: {
+    textAlign: 'center',
+    fontFamily: FontFamilies.regular,
     fontSize: 14,
     lineHeight: 20,
   },
-  characterCount: { marginTop: Spacing.two, alignSelf: 'flex-end', color: Monochrome.textMuted, fontSize: 11 },
-  errorCard: {
+  tripSummary: {
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  tripRoute: { fontFamily: FontFamilies.semiBold, fontSize: 14 },
+  tripDetails: { fontFamily: FontFamilies.regular, fontSize: 12, textAlign: 'center' },
+  ratingCard: {
+    alignItems: 'center',
+    padding: 18,
+    gap: 8,
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sectionTitle: { fontFamily: FontFamilies.semiBold, fontSize: 14 },
+  starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
+  starButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  ratingLabel: { minHeight: 18, fontFamily: FontFamilies.medium, fontSize: 13 },
+  commentBlock: { gap: 6 },
+  commentHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: 10,
-    backgroundColor: Monochrome.surfaceElevated,
+    justifyContent: 'space-between',
+  },
+  optionalLabel: { fontFamily: FontFamilies.regular, fontSize: 12 },
+  commentInput: {
+    minHeight: 100,
+    padding: 14,
+    borderRadius: Radius.medium,
     borderWidth: 1,
-    borderColor: Monochrome.border,
+    fontSize: 14,
+    lineHeight: 20,
   },
-  errorText: { flex: 1, color: Monochrome.textPrimary, fontSize: 12, lineHeight: 17 },
-  submittedCard: {
-    alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.five,
-    borderRadius: 16,
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
+  characterCount: {
+    alignSelf: 'flex-end',
+    fontFamily: FontFamilies.regular,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
-  submittedTitle: { color: Monochrome.textPrimary, fontSize: 18, fontWeight: '800' },
-  actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
-  skipButton: {
-    minHeight: 50,
-    minWidth: 90,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-    borderRadius: 12,
-    backgroundColor: Monochrome.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: Monochrome.border,
-  },
-  skipText: { color: Monochrome.textPrimary, fontSize: 14, fontWeight: '700' },
-  submitButton: {
-    flex: 1,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-    borderRadius: 12,
-    backgroundColor: Monochrome.actionPrimary,
-  },
-  submitText: { color: Monochrome.actionPrimaryText, fontSize: 14, fontWeight: '800' },
-  disabled: { opacity: 0.5 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
 });

@@ -1,10 +1,7 @@
-import {AppText, AppTextInput } from '@/components/typography/app-text';
-import { AppScreenHeader } from '@/components/ui/app-screen-header';
-import { PrimaryButton } from '@/components/ui/primary-button';
-import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
 import * as DocumentPicker from 'expo-document-picker';
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -14,14 +11,21 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette, Radius, SemanticColors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { SectionHeader } from '@/components/ui/section-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { IconSizes, Radius, TouchTargets } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import { useKeyboardDismissOnBlur } from '@/hooks/use-keyboard-dismiss-on-blur';
+import { useTheme } from '@/hooks/use-theme';
 import {
   getConcessionApplications,
   getConcessionPolicies,
@@ -33,21 +37,58 @@ import {
 
 type Category = ConcessionSubmission['category'];
 
+function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (val: string) => void;
+  placeholder: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.field}>
+      <AppText style={[styles.fieldLabel, { color: theme.text }]}>{label}</AppText>
+      <AppTextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textMuted}
+        style={[
+          styles.input,
+          {
+            backgroundColor: theme.surfacePrimary,
+            borderColor: theme.border,
+            color: theme.text,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 export default function ConcessionScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme.tokens), [theme.tokens]);
   useKeyboardDismissOnBlur();
+
   const [applications, setApplications] = useState<ConcessionApplication[]>([]);
-  const [concessions, setConcessions] = useState<Record<Category, {
-    status: string;
-    submitted_at: string | null;
-    reviewed_at: string | null;
-    expires_at: string | null;
-    review_note: string | null;
-    discount_percentage: string | null;
-    policy_version: number | null;
-  }> | null>(null);
+  const [concessions, setConcessions] = useState<Record<
+    Category,
+    {
+      status: string;
+      submitted_at: string | null;
+      reviewed_at: string | null;
+      expires_at: string | null;
+      review_note: string | null;
+      discount_percentage: string | null;
+      policy_version: number | null;
+    }
+  > | null>(null);
   const [policyPercentages, setPolicyPercentages] = useState<Partial<Record<Category, string>>>({});
   const [category, setCategory] = useState<Category>('student');
   const [renewalApplicationId, setRenewalApplicationId] = useState<number | null>(null);
@@ -91,9 +132,11 @@ export default function ConcessionScreen() {
         setConcessions(summaryResult.data.concessions);
       }
       if (policyResult.ok && policyResult.data) {
-        setPolicyPercentages(Object.fromEntries(
-          policyResult.data.policies.map((policy) => [policy.category, policy.discount_percentage]),
-        ));
+        setPolicyPercentages(
+          Object.fromEntries(
+            policyResult.data.policies.map((policy) => [policy.category, policy.discount_percentage]),
+          ),
+        );
       }
     } catch (requestError) {
       setLoadError(requestError instanceof Error ? requestError.message : 'Unable to load applications.');
@@ -137,18 +180,23 @@ export default function ConcessionScreen() {
   const submit = async () => {
     Keyboard.dismiss();
     if (!document) {
-      setError('Select a clear photo of your supporting document.');
+      setError('Select a clear photo or PDF of your primary verification document.');
       return;
     }
     if (!fullName.trim() || !dateOfBirth.trim() || !consent) {
-      setError('Enter your name and date of birth, and confirm the information is accurate.');
+      setError('Enter your full name and date of birth, and confirm accuracy.');
       return;
     }
-    if (category === 'student' && (
-      !studentId.trim() || !collegeName.trim() || !institutionType.trim() ||
-      !courseGrade.trim() || !enrollmentDate.trim() || !graduationDate.trim()
-    )) {
-      setError('Complete the student ID, institution, course, and enrollment dates.');
+    if (
+      category === 'student' &&
+      (!studentId.trim() ||
+        !collegeName.trim() ||
+        !institutionType.trim() ||
+        !courseGrade.trim() ||
+        !enrollmentDate.trim() ||
+        !graduationDate.trim())
+    ) {
+      setError('Complete all required student ID, institution, course, and date fields.');
       return;
     }
     if (category === 'senior_citizen' && (!citizenshipNumber.trim() || !citizenshipDistrict.trim())) {
@@ -197,419 +245,599 @@ export default function ConcessionScreen() {
       setRenewalApplicationId(null);
       Alert.alert('Application submitted', 'Your concession request is awaiting document review.');
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to submit your application.');
+      setError(submitError instanceof Error ? submitError.message : 'Unable to submit application.');
     } finally {
       setSaving(false);
     }
   };
 
+  const currentSummary = concessions?.[category];
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <AppScreenHeader
-        title="Fare concession"
-        subtitle="Student and senior citizen travel support"
+        title="Fare Concession"
+        subtitle="Student & senior citizen support"
         backButton={{ fallbackHref: '/(tabs)/home' }}
       />
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-        <ScrollView
-          style={styles.formScroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-          automaticallyAdjustKeyboardInsets
+
+      <ScrollView
+        style={styles.formScroll}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Category Switcher */}
+        <View
+          style={[
+            styles.segmentBar,
+            { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+          ]}
         >
-          <View style={styles.introCard}>
-            <AppText style={styles.intro}>
-              Apply for a student or senior citizen travel concession. Only approved applications receive
-              the currently active discount, and eligibility is verified by Gantabya Pay administrators.
-            </AppText>
-            <AppText style={styles.policyHint}>
-              Active policy: {policyPercentages[category] ? `${policyPercentages[category]}%` : 'Not currently available'}
-            </AppText>
+          {(
+            [
+              ['student', 'Student'],
+              ['senior_citizen', 'Senior Citizen'],
+            ] as const
+          ).map(([value, label]) => {
+            const active = category === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setCategory(value)}
+                style={[
+                  styles.segmentButton,
+                  active && {
+                    backgroundColor: theme.surfacePrimary,
+                    borderColor: theme.border,
+                    borderWidth: StyleSheet.hairlineWidth,
+                  },
+                ]}
+              >
+                <AppText
+                  style={[
+                    styles.segmentText,
+                    {
+                      color: active ? theme.actionPrimary : theme.textSecondary,
+                      fontFamily: active ? FontFamilies.semiBold : FontFamilies.medium,
+                    },
+                  ]}
+                >
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Policy & Current Status Summary */}
+        <View
+          style={[
+            styles.statusPanel,
+            { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+          ]}
+        >
+          <View style={styles.statusTop}>
+            <View style={styles.statusCopy}>
+              <AppText style={[styles.statusLabel, { color: theme.textMuted }]}>
+                ACTIVE DISCOUNT POLICY
+              </AppText>
+              <AppText style={[styles.policyValue, { color: theme.text }]}>
+                {policyPercentages[category]
+                  ? `${policyPercentages[category]}% fare discount`
+                  : 'Currently unavailable'}
+              </AppText>
+            </View>
+            {currentSummary ? (
+              <StatusBadge
+                label={currentSummary.status.replaceAll('_', ' ').toUpperCase()}
+                tone={
+                  currentSummary.status === 'approved'
+                    ? 'success'
+                    : currentSummary.status === 'rejected'
+                      ? 'danger'
+                      : 'warning'
+                }
+              />
+            ) : null}
           </View>
 
-          <View style={styles.formCard}>
-            <AppText style={styles.formTitle}>Applicant details</AppText>
-            <AppTextInput
-              accessibilityLabel="Full name"
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="Full name as shown on your document"
-              style={styles.input}
-            />
-            <AppTextInput
-              accessibilityLabel="Date of birth"
-              value={dateOfBirth}
-              onChangeText={setDateOfBirth}
-              placeholder="Date of birth (YYYY-MM-DD)"
-              style={styles.input}
-            />
-
-            <AppText style={styles.label}>Concession category</AppText>
-            <View style={styles.categoryRow}>
-              {([
-                ['student', 'Student'],
-                ['senior_citizen', 'Senior citizen'],
-              ] as const).map(([value, label]) => (
+          {currentSummary ? (
+            <View style={[styles.summaryMeta, { borderTopColor: theme.border }]}>
+              {currentSummary.discount_percentage ? (
+                <AppText style={[styles.metaText, { color: theme.success }]}>
+                  Your approved rate: {currentSummary.discount_percentage}%
+                </AppText>
+              ) : null}
+              {currentSummary.expires_at ? (
+                <AppText style={[styles.metaText, { color: theme.textSecondary }]}>
+                  Expires {new Date(currentSummary.expires_at).toLocaleDateString()}
+                </AppText>
+              ) : null}
+              {currentSummary.review_note ? (
+                <AppText style={[styles.metaText, { color: theme.text }]}>
+                  Note: {currentSummary.review_note}
+                </AppText>
+              ) : null}
+              {['approved', 'expired', 'rejected'].includes(currentSummary.status) ? (
                 <Pressable
-                  key={value}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: category === value }}
-                  onPress={() => setCategory(value)}
-                  style={[styles.category, category === value && styles.categorySelected]}
+                  onPress={() => {
+                    const previous = applications.find((item) => item.category === category);
+                    if (previous) setRenewalApplicationId(previous.id);
+                  }}
                 >
-                  <AppText
-                    style={[
-                      styles.categoryText,
-                      category === value && styles.categoryTextSelected,
-                    ]}
-                  >
-                    {label}
+                  <AppText style={[styles.renewLink, { color: theme.actionPrimary }]}>
+                    {renewalApplicationId ? 'Renewal mode selected' : 'Renew or re-verify'}
                   </AppText>
                 </Pressable>
-              ))}
+              ) : null}
             </View>
+          ) : (
+            <AppText style={[styles.introNote, { color: theme.textSecondary }]}>
+              Submit your eligibility details and documents below for administrator review.
+            </AppText>
+          )}
+        </View>
 
-            {category === 'student' ? (
-              <>
-                <AppTextInput
-                  accessibilityLabel="Student ID number"
-                  value={studentId}
-                  onChangeText={setStudentId}
-                  placeholder="Student ID number"
-                  style={styles.input}
+        {/* Application Form */}
+        <View style={styles.formSection}>
+          <SectionHeader title="Applicant details" />
+          <Field
+            label="Full name (as shown on ID)"
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="e.g. Aarav Sharma"
+          />
+          <Field
+            label="Date of birth (YYYY-MM-DD)"
+            value={dateOfBirth}
+            onChangeText={setDateOfBirth}
+            placeholder="e.g. 2003-04-15"
+          />
+
+          {category === 'student' ? (
+            <>
+              <Field
+                label="Student ID number"
+                value={studentId}
+                onChangeText={setStudentId}
+                placeholder="Enter student ID"
+              />
+              <Field
+                label="College or university name"
+                value={collegeName}
+                onChangeText={setCollegeName}
+                placeholder="Institution name"
+              />
+              <Field
+                label="Institution type"
+                value={institutionType}
+                onChangeText={setInstitutionType}
+                placeholder="school, college, or university"
+              />
+              <Field
+                label="Course or grade"
+                value={courseGrade}
+                onChangeText={setCourseGrade}
+                placeholder="e.g. B.Sc. CSIT"
+              />
+              <Field
+                label="College address (optional)"
+                value={collegeAddress}
+                onChangeText={setCollegeAddress}
+                placeholder="City, Ward"
+              />
+              <Field
+                label="Enrollment date (YYYY-MM-DD)"
+                value={enrollmentDate}
+                onChangeText={setEnrollmentDate}
+                placeholder="e.g. 2023-09-01"
+              />
+              <Field
+                label="Expected graduation date (YYYY-MM-DD)"
+                value={graduationDate}
+                onChangeText={setGraduationDate}
+                placeholder="e.g. 2027-08-30"
+              />
+              <Field
+                label="ID card expiry date (optional)"
+                value={expiry}
+                onChangeText={setExpiry}
+                placeholder="YYYY-MM-DD"
+              />
+            </>
+          ) : (
+            <>
+              <Field
+                label="Citizenship number"
+                value={citizenshipNumber}
+                onChangeText={setCitizenshipNumber}
+                placeholder="Enter citizenship number"
+              />
+              <Field
+                label="Issuing district"
+                value={citizenshipDistrict}
+                onChangeText={setCitizenshipDistrict}
+                placeholder="e.g. Kathmandu"
+              />
+              <Field
+                label="Senior citizen ID number (optional)"
+                value={seniorCard}
+                onChangeText={setSeniorCard}
+                placeholder="Card number if available"
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void chooseDocument('seniorId')}
+                style={[
+                  styles.pickRow,
+                  { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                ]}
+              >
+                <SymbolView
+                  name={{ ios: 'doc', android: 'description', web: 'description' }}
+                  size={IconSizes.small}
+                  tintColor={theme.actionPrimary}
                 />
-                <AppTextInput
-                  accessibilityLabel="College name"
-                  value={collegeName}
-                  onChangeText={setCollegeName}
-                  placeholder="College or university"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Institution type"
-                  value={institutionType}
-                  onChangeText={setInstitutionType}
-                  placeholder="Institution type (school, college, university)"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Course or grade"
-                  value={courseGrade}
-                  onChangeText={setCourseGrade}
-                  placeholder="Course or grade"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="College address"
-                  value={collegeAddress}
-                  onChangeText={setCollegeAddress}
-                  placeholder="College address (optional)"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Student ID expiry date"
-                  value={expiry}
-                  onChangeText={setExpiry}
-                  placeholder="Card expiry date (YYYY-MM-DD, optional)"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Enrollment date"
-                  value={enrollmentDate}
-                  onChangeText={setEnrollmentDate}
-                  placeholder="Enrollment date (YYYY-MM-DD)"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Expected graduation date"
-                  value={graduationDate}
-                  onChangeText={setGraduationDate}
-                  placeholder="Expected graduation date (YYYY-MM-DD)"
-                  style={styles.input}
-                />
-              </>
-            ) : (
-              <>
-                <AppTextInput
-                  accessibilityLabel="Citizenship number"
-                  value={citizenshipNumber}
-                  onChangeText={setCitizenshipNumber}
-                  placeholder="Citizenship number"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Citizenship issuing district"
-                  value={citizenshipDistrict}
-                  onChangeText={setCitizenshipDistrict}
-                  placeholder="Citizenship issuing district"
-                  style={styles.input}
-                />
-                <AppTextInput
-                  accessibilityLabel="Senior citizen ID number"
-                  value={seniorCard}
-                  onChangeText={setSeniorCard}
-                  placeholder="Senior citizen ID number (optional)"
-                  style={styles.input}
-                />
-                <AppText style={styles.hint}>
-                  Optional senior citizen ID document: {seniorIdDocument?.fileName || 'not selected'}
+                <AppText style={[styles.pickText, { color: theme.text }]} numberOfLines={1}>
+                  {seniorIdDocument?.fileName || 'Attach senior citizen ID (optional)'}
                 </AppText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void chooseDocument('seniorId')}
-                  style={styles.pick}
-                >
-                  <AppText style={styles.pickText}>Choose senior citizen ID document</AppText>
-                </Pressable>
-              </>
-            )}
+              </Pressable>
+            </>
+          )}
 
-            <AppText style={styles.label}>Primary verification document</AppText>
-            <AppText style={styles.hint}>JPG, JPEG, PNG, or PDF. Maximum 2 MB.</AppText>
+          {/* Primary Document */}
+          <View style={styles.field}>
+            <AppText style={[styles.fieldLabel, { color: theme.text }]}>
+              Primary verification document *
+            </AppText>
+            <AppText style={[styles.hint, { color: theme.textMuted }]}>
+              JPG, PNG, or PDF up to 2 MB.
+            </AppText>
             {document ? (
               <View style={styles.previewWrap}>
                 {document.mimeType?.startsWith('image/') ? (
-                  <Image source={{ uri: document.uri }} style={styles.preview} />
+                  <Image
+                    source={{ uri: document.uri }}
+                    style={[styles.preview, { backgroundColor: theme.surfaceSecondary }]}
+                  />
                 ) : (
-                  <AppText style={styles.hint}>
+                  <AppText style={[styles.hint, { color: theme.text }]}>
                     {document.fileName || 'PDF document selected'}
                   </AppText>
                 )}
                 <Pressable accessibilityRole="button" onPress={() => setDocument(null)}>
-                  <AppText style={styles.removeText}>Remove document</AppText>
+                  <AppText style={[styles.removeText, { color: theme.danger }]}>
+                    Remove document
+                  </AppText>
                 </Pressable>
               </View>
             ) : (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void chooseDocument()}
-                style={styles.pick}
+                style={[
+                  styles.pickBox,
+                  { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+                ]}
               >
-                <AppText style={styles.pickText}>Choose document</AppText>
-              </Pressable>
-            )}
-            <AppText style={styles.label}>Optional supporting document</AppText>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void chooseDocument('supporting')}
-              style={styles.pick}
-            >
-              <AppText style={styles.pickText}>
-                {supportingDocument?.fileName || 'Choose another document'}
-              </AppText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: consent }}
-              onPress={() => setConsent((checked) => !checked)}
-              style={styles.consent}
-            >
-              <AppText style={styles.consentCheck}>{consent ? '☑' : '☐'}</AppText>
-              <AppText style={styles.consentText}>
-                I confirm that the information and documents submitted are accurate.
-              </AppText>
-            </Pressable>
-
-            {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
-            <PrimaryButton
-              label={saving ? 'Submitting application…' : 'Submit for review'}
-              onPress={() => void submit()}
-              disabled={saving}
-              style={styles.submit}
-            />
-          </View>
-
-          <AppText style={styles.sectionTitle}>Your applications</AppText>
-        {!loading && loadError ? (
-          <View style={styles.application}>
-            <AppText style={styles.error}>{loadError}</AppText>
-            <Pressable accessibilityRole="button" onPress={() => void load()}>
-              <AppText style={styles.pickText}>Retry application history</AppText>
-            </Pressable>
-          </View>
-        ) : null}
-        {concessions?.[category] ? (
-          <View style={styles.application}>
-            <AppText style={styles.applicationTitle}>
-              Current status: {concessions[category].status.replaceAll('_', ' ').toUpperCase()}
-            </AppText>
-            {concessions[category].discount_percentage ? (
-              <AppText style={styles.approved}>
-                Active concession: {concessions[category].discount_percentage}%
-              </AppText>
-            ) : null}
-            {concessions[category].expires_at ? (
-              <AppText style={styles.hint}>
-                Expires {new Date(concessions[category].expires_at!).toLocaleDateString()}
-              </AppText>
-            ) : null}
-            {concessions[category].review_note ? (
-              <AppText style={styles.reviewNote}>{concessions[category].review_note}</AppText>
-            ) : null}
-            {['approved', 'expired', 'rejected'].includes(concessions[category].status) ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  const previous = applications.find((item) => item.category === category);
-                  if (previous) setRenewalApplicationId(previous.id);
-                }}
-                style={styles.pick}
-              >
-                <AppText style={styles.pickText}>
-                  {renewalApplicationId ? 'Renewal selected' : 'Renew / re-verify'}
+                <SymbolView
+                  name={{ ios: 'arrow.up.doc', android: 'upload_file', web: 'upload_file' }}
+                  size={IconSizes.medium}
+                  tintColor={theme.actionPrimary}
+                />
+                <AppText style={[styles.pickText, { color: theme.actionPrimary }]}>
+                  Choose primary document
                 </AppText>
               </Pressable>
-            ) : null}
+            )}
           </View>
-        ) : null}
-        {loading ? (
-          <TransactionSkeleton count={2} />
-        ) : applications.length === 0 ? (
-          <AppText style={styles.hint}>No concession applications yet.</AppText>
-        ) : applications.map((application) => (
-          <View key={application.id} style={styles.application}>
-            <View style={styles.applicationTop}>
-              <AppText style={styles.applicationTitle}>
-                {application.category === 'student' ? 'Student' : 'Senior citizen'}
-              </AppText>
-              <AppText style={[styles.status, application.status === 'approved' && styles.approved,
-                application.status === 'rejected' && styles.rejected]}>
-                {application.status.replace('_', ' ').toUpperCase()}
-              </AppText>
-            </View>
-            <AppText style={styles.hint}>
-              Submitted {new Date(application.submitted_at).toLocaleDateString()}
+
+          {/* Optional Supporting Document */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void chooseDocument('supporting')}
+            style={[
+              styles.pickRow,
+              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+            ]}
+          >
+            <SymbolView
+              name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }}
+              size={IconSizes.small}
+              tintColor={theme.textSecondary}
+            />
+            <AppText style={[styles.pickText, { color: theme.textSecondary }]} numberOfLines={1}>
+              {supportingDocument?.fileName || 'Attach supporting document (optional)'}
             </AppText>
-            {application.review_note ? (
-              <AppText style={styles.reviewNote}>Review note: {application.review_note}</AppText>
-            ) : null}
-          </View>
-        ))}
-        </ScrollView>
-      </TouchableWithoutFeedback>
+          </Pressable>
+
+          {/* Accuracy Consent */}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent }}
+            onPress={() => setConsent((checked) => !checked)}
+            style={styles.consent}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                {
+                  borderColor: consent ? theme.actionPrimary : theme.border,
+                  backgroundColor: consent ? theme.actionPrimary : theme.surfacePrimary,
+                },
+              ]}
+            >
+              {consent ? (
+                <SymbolView
+                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                  size={13}
+                  tintColor="#FFFFFF"
+                />
+              ) : null}
+            </View>
+            <AppText style={[styles.consentText, { color: theme.textSecondary }]}>
+              I confirm that the information and documents submitted are accurate.
+            </AppText>
+          </Pressable>
+
+          {error ? <StatusBanner tone="error" message={error} /> : null}
+
+          <PrimaryButton
+            label={saving ? 'Submitting…' : 'Submit for Review'}
+            loading={saving}
+            onPress={() => void submit()}
+            disabled={saving}
+          />
+        </View>
+
+        {/* Application History */}
+        <View style={styles.historySection}>
+          <SectionHeader title="Submitted applications" />
+
+          {!loading && loadError ? (
+            <StatusBanner
+              tone="error"
+              message={loadError}
+              actionLabel="Retry"
+              onAction={() => void load()}
+            />
+          ) : null}
+
+          {loading ? (
+            <TransactionSkeleton count={2} />
+          ) : applications.length === 0 ? (
+            <AppText style={[styles.hint, { color: theme.textMuted }]}>
+              You have not submitted any concession applications yet.
+            </AppText>
+          ) : (
+            <View
+              style={[
+                styles.historyList,
+                { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+              ]}
+            >
+              {applications.map((application, idx) => (
+                <View
+                  key={application.id}
+                  style={[
+                    styles.historyRow,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                  ]}
+                >
+                  <View style={styles.historyTop}>
+                    <AppText style={[styles.historyTitle, { color: theme.text }]}>
+                      {application.category === 'student' ? 'Student' : 'Senior Citizen'}
+                    </AppText>
+                    <StatusBadge
+                      label={application.status.replace('_', ' ').toUpperCase()}
+                      tone={
+                        application.status === 'approved'
+                          ? 'success'
+                          : application.status === 'rejected'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    />
+                  </View>
+                  <AppText style={[styles.hint, { color: theme.textMuted }]}>
+                    Submitted {new Date(application.submitted_at).toLocaleDateString()}
+                  </AppText>
+                  {application.review_note ? (
+                    <AppText style={[styles.reviewNote, { color: theme.textSecondary }]}>
+                      Review note: {application.review_note}
+                    </AppText>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
-const brand = {
-  ...tokens,
-  primary: Palette.crimsonRed,
-  primaryDark: Palette.deepMaroon,
-  text: tokens.textPrimary,
-  error: Palette.crimsonRed,
-  selection: { selectedBackground: tokens.surfaceElevated },
-};
-
-return StyleSheet.create({
-  container: { flex: 1, backgroundColor: brand.background },
+const styles = StyleSheet.create({
+  container: { flex: 1 },
   formScroll: { flex: 1 },
   content: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    gap: Spacing.three,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    gap: 20,
   },
-  introCard: {
-    backgroundColor: brand.surfacePrimary,
-    borderWidth: 1,
-    borderColor: brand.border,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.two,
+  segmentBar: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 4,
   },
-  intro: { color: brand.textSecondary, lineHeight: 22 },
-  policyHint: {
-    color: brand.primaryDark,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  formCard: {
-    backgroundColor: brand.surfacePrimary,
-    borderWidth: 1,
-    borderColor: brand.border,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  formTitle: {
-    color: brand.text,
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: Spacing.one,
-  },
-  label: {
-    color: brand.text,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: Spacing.two,
-  },
-  categoryRow: { flexDirection: 'row', gap: Spacing.two },
-  category: {
+  segmentButton: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: brand.border,
-    borderRadius: Radius.medium,
-    minHeight: 48,
-    padding: Spacing.two,
+    paddingVertical: 9,
+    borderRadius: Radius.small,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: brand.surfaceSecondary,
   },
-  categorySelected: {
-    borderColor: brand.primary,
-    backgroundColor: brand.selection.selectedBackground,
+  segmentText: {
+    fontSize: 13,
   },
-  categoryText: { color: brand.textSecondary, fontWeight: '600' },
-  categoryTextSelected: { color: brand.text },
+  statusPanel: {
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    gap: 10,
+  },
+  statusTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  statusCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  statusLabel: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+  },
+  policyValue: {
+    fontFamily: FontFamilies.bold,
+    fontSize: 16,
+  },
+  introNote: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  summaryMeta: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 4,
+  },
+  metaText: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  renewLink: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
+    marginTop: 4,
+  },
+  formSection: {
+    gap: 14,
+  },
+  field: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+  },
   input: {
-    backgroundColor: brand.surfaceSecondary,
     borderWidth: 1,
-    borderColor: brand.border,
     borderRadius: Radius.medium,
-    minHeight: 50,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    color: brand.text,
+    height: TouchTargets.input,
+    paddingHorizontal: 14,
+    fontSize: 15,
   },
-  hint: { color: brand.textSecondary, fontSize: 13, lineHeight: 19 },
-  pick: {
+  hint: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  pickBox: {
     borderStyle: 'dashed',
     borderWidth: 1,
-    borderColor: brand.primary,
     borderRadius: Radius.medium,
-    minHeight: 52,
+    minHeight: 72,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: brand.surfaceSecondary,
+    gap: 6,
+    padding: 14,
   },
-  pickText: { color: brand.text, fontWeight: '700' },
-  previewWrap: { gap: Spacing.one },
-  consent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
-  consentCheck: { color: brand.primary, fontSize: 20 },
-  consentText: { flex: 1, color: brand.text, lineHeight: 20 },
-  preview: { height: 180, borderRadius: Radius.medium, backgroundColor: brand.surfaceSecondary },
-  removeText: { color: brand.error, fontWeight: '600', paddingVertical: Spacing.one },
-  error: { color: brand.error, lineHeight: 20 },
-  submit: { minHeight: 52, borderRadius: 14, marginTop: Spacing.one },
-  sectionTitle: { color: brand.text, fontSize: 20, fontWeight: '700', marginTop: Spacing.two },
-  application: {
-    backgroundColor: brand.surfacePrimary,
-    borderWidth: 1,
-    borderColor: brand.border,
+  pickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.medium,
+    paddingHorizontal: 14,
+    minHeight: 46,
+  },
+  pickText: {
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
+    flex: 1,
+  },
+  previewWrap: {
+    gap: 6,
+  },
+  preview: {
+    height: 160,
+    borderRadius: Radius.medium,
+  },
+  removeText: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
+  },
+  consent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  consentText: {
+    flex: 1,
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  historySection: {
+    gap: 10,
+  },
+  historyList: {
     borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
-  applicationTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  applicationTitle: { color: brand.text, fontWeight: '700' },
-  status: { color: SemanticColors.warning, fontSize: 11, fontWeight: '800' },
-  approved: { color: SemanticColors.success },
-  rejected: { color: brand.error },
-  reviewNote: { color: brand.text, lineHeight: 19 },
+  historyRow: {
+    padding: 14,
+    gap: 4,
+  },
+  historyTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  historyTitle: {
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
+  },
+  reviewNote: {
+    fontFamily: FontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 18,
+  },
 });
-}

@@ -34,7 +34,7 @@ function getTypographyStyle(
 }
 
 export const AppText = forwardRef<
-  React.ElementRef<typeof NativeText>,
+  React.ComponentRef<typeof NativeText>,
   TextProps
 >(function AppText({ children, style, ...props }, ref) {
   const typographyStyle = getTypographyStyle(style);
@@ -51,7 +51,7 @@ export const AppText = forwardRef<
 });
 
 export const AppTextInput = forwardRef<
-  React.ElementRef<typeof NativeTextInput>,
+  React.ComponentRef<typeof NativeTextInput>,
   TextInputProps
 >(function AppTextInput(
   {
@@ -69,7 +69,7 @@ export const AppTextInput = forwardRef<
   ref,
 ) {
   const registerInput = useKeyboardInputRegistration();
-  const inputRef = useRef<React.ElementRef<typeof NativeTextInput> | null>(null);
+  const inputRef = useRef<React.ComponentRef<typeof NativeTextInput> | null>(null);
   const accessoryId = useRef<string | null>(null);
   const needsDoneAccessory =
     Platform.OS === 'ios' &&
@@ -79,7 +79,7 @@ export const AppTextInput = forwardRef<
     accessoryId.current = `app-input-done-${inputAccessoryCounter++}`;
   }
   const setInputRef = useCallback(
-    (input: React.ElementRef<typeof NativeTextInput> | null) => {
+    (input: React.ComponentRef<typeof NativeTextInput> | null) => {
       if (inputRef.current) registerInput(inputRef.current, false);
       inputRef.current = input;
       if (input) registerInput(input, true);
@@ -152,8 +152,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyboardAccessoryText: {
-    color: '#007AFF',
-    fontSize: 16,
+    color: '#0F7B4C',
+    fontSize: 15,
     fontWeight: '600',
   },
 });

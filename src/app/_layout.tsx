@@ -1,5 +1,3 @@
-import { AppText } from '@/components/typography/app-text';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_400Regular_Italic,
@@ -11,11 +9,12 @@ import {
   PlusJakartaSans_700Bold_Italic,
   PlusJakartaSans_800ExtraBold,
   PlusJakartaSans_800ExtraBold_Italic,
+  useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { KeyboardManagementProvider } from '@/components/keyboard/KeyboardManagementProvider';
@@ -41,11 +40,10 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontError) {
-      console.error('Unable to load the required application fonts.', fontError);
+    if (fontsLoaded || fontError) {
       void SplashScreen.hideAsync();
     }
-  }, [fontError]);
+  }, [fontsLoaded, fontError]);
 
   const navigationTheme = useMemo(() => {
     const isDark = colorScheme === 'dark';
@@ -66,16 +64,7 @@ export default function RootLayout() {
     };
   }, [colorScheme]);
 
-  if (!fontsLoaded) {
-    if (fontError) {
-      return (
-        <View style={styles.fontError}>
-          <AppText style={styles.fontErrorText}>
-            eYatra could not load its fonts. Please restart the app.
-          </AppText>
-        </View>
-      );
-    }
+  if (!fontsLoaded && !fontError) {
     return null;
   }
 
@@ -85,27 +74,9 @@ export default function RootLayout() {
       <FcmRuntime />
       <KeyboardManagementProvider>
         <SkeletonAnimationProvider>
-          <Stack
-            initialRouteName="index"
-            screenOptions={{ headerShown: false }}
-          />
+          <Stack screenOptions={{ headerShown: false }} />
         </SkeletonAnimationProvider>
       </KeyboardManagementProvider>
     </ThemeProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  fontError: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#FFFFFF',
-  },
-  fontErrorText: {
-    color: '#003049',
-    fontSize: 16,
-    textAlign: 'center',
-  },
-});

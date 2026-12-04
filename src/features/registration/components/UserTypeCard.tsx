@@ -1,17 +1,10 @@
-import { AppText } from '@/components/typography/app-text';
-/**
- * Selectable card used on the "Select User Type" screen.
- *
- * Three mutually-exclusive cards: Student, General, Senior Citizen. Each
- * shows an icon, title, short description, and a clear selected/unselected
- * visual state. Only one card can be active at a time — the parent owns
- * the state.
- */
-
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/typography/app-text';
+import { IconSizes, Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 export type SymbolName = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -30,6 +23,8 @@ export function UserTypeCard({
   selected,
   onPress,
 }: UserTypeCardProps) {
+  const theme = useTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -37,34 +32,43 @@ export function UserTypeCard({
       onPress={onPress}
       style={[
         styles.card,
-        selected ? styles.cardSelected : styles.cardUnselected,
+        {
+          backgroundColor: selected ? theme.brandSoft : theme.surfacePrimary,
+          borderColor: selected ? theme.actionPrimary : theme.border,
+        },
       ]}
     >
       <View
         style={[
           styles.iconWrap,
-          selected ? styles.iconWrapSelected : styles.iconWrapUnselected,
+          {
+            backgroundColor: selected ? theme.surfacePrimary : theme.surfaceSecondary,
+          },
         ]}
       >
         <SymbolView
           name={icon}
-          size={24}
-          tintColor={selected ? Brand.teal.primary : Brand.textSecondary}
+          size={IconSizes.large}
+          tintColor={selected ? theme.actionPrimary : theme.textSecondary}
         />
       </View>
       <View style={styles.textContent}>
-        <AppText style={[styles.title, selected && styles.titleSelected]}>{title}</AppText>
-        <AppText style={styles.description}>{description}</AppText>
+        <AppText style={[styles.title, { color: selected ? theme.brandText : theme.text }]}>
+          {title}
+        </AppText>
+        <AppText style={[styles.description, { color: theme.textSecondary }]}>
+          {description}
+        </AppText>
       </View>
-      {selected && (
-        <View style={styles.checkBadge}>
+      {selected ? (
+        <View style={[styles.checkBadge, { backgroundColor: theme.actionPrimary }]}>
           <SymbolView
             name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-            size={14}
-            tintColor={Brand.white}
+            size={13}
+            tintColor="#FFFFFF"
           />
         </View>
-      )}
+      ) : null}
     </Pressable>
   );
 }
@@ -74,53 +78,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: 18,
+    padding: 16,
+    borderRadius: Radius.card,
     borderWidth: 1.5,
-  },
-  cardUnselected: {
-    backgroundColor: Brand.selection.unselectedBackground,
-    borderColor: Brand.divider,
-  },
-  cardSelected: {
-    backgroundColor: Brand.selection.selectedBackground,
-    borderColor: Brand.selection.selectedBorder,
   },
   iconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: Radius.medium,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconWrapUnselected: {
-    backgroundColor: Brand.inputBackground,
-  },
-  iconWrapSelected: {
-    backgroundColor: Brand.teal.light,
   },
   textContent: {
     flex: 1,
     gap: 2,
   },
   title: {
-    color: Brand.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  titleSelected: {
-    color: Brand.teal.text,
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 15,
   },
   description: {
-    color: Brand.textSecondary,
+    fontFamily: FontFamilies.regular,
     fontSize: 13,
     lineHeight: 18,
   },
   checkBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Brand.teal.primary,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },

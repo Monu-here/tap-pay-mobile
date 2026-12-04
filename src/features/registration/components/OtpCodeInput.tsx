@@ -1,17 +1,12 @@
-import {AppText, AppTextInput } from '@/components/typography/app-text';
-/**
- * 6-digit OTP input.
- *
- * A single `TextInput` (so paste, SMS autofill and the numeric keyboard all
- * work) rendered behind a row of digit boxes for a native feel. Auto-submits
- * the moment the final digit lands. Exposes `focus()` for callers to re-focus
- * after a failed attempt or a resend.
- */
-
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { AppText, AppTextInput } from '@/components/typography/app-text';
+import { Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
+
+type InputInstance = ComponentRef<typeof TextInput>;
 
 export type OtpCodeInputHandle = {
   focus: () => void;
@@ -20,7 +15,6 @@ export type OtpCodeInputHandle = {
 export type OtpCodeInputProps = {
   value: string;
   onChange: (code: string) => void;
-  /** Fired once, when the final digit is entered. */
   onComplete: (code: string) => void;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -41,7 +35,8 @@ export const OtpCodeInput = forwardRef<OtpCodeInputHandle, OtpCodeInputProps>(
     },
     ref,
   ) {
-    const inputRef = useRef<TextInput>(null);
+    const theme = useTheme();
+    const inputRef = useRef<InputInstance>(null);
     const [focused, setFocused] = useState(false);
 
     useImperativeHandle(ref, () => ({
@@ -62,19 +57,30 @@ export const OtpCodeInput = forwardRef<OtpCodeInputHandle, OtpCodeInputProps>(
           onPress={() => inputRef.current?.focus()}
           style={styles.boxes}
         >
-          {Array.from({ length }).map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.box,
-                focused && !hasError && styles.boxFocused,
-                hasError && styles.boxError,
-                Boolean(value[index]) && styles.boxFilled,
-              ]}
-            >
-              <AppText style={styles.boxText}>{value[index] ?? ''}</AppText>
-            </View>
-          ))}
+          {Array.from({ length }).map((_, index) => {
+            const filled = Boolean(value[index]);
+            const isCurrent = focused && index === Math.min(value.length, length - 1);
+            return (
+              <View
+                key={index}
+                style={[
+                  styles.box,
+                  {
+                    backgroundColor: filled ? theme.surfacePrimary : theme.surfaceSecondary,
+                    borderColor: hasError
+                      ? theme.error
+                      : isCurrent || filled
+                        ? theme.actionPrimary
+                        : theme.border,
+                  },
+                ]}
+              >
+                <AppText style={[styles.boxText, { color: theme.text }]}>
+                  {value[index] ?? ''}
+                </AppText>
+              </View>
+            );
+          })}
         </Pressable>
 
         <AppTextInput
@@ -87,7 +93,7 @@ export const OtpCodeInput = forwardRef<OtpCodeInputHandle, OtpCodeInputProps>(
           maxLength={length}
           autoFocus={autoFocus}
           editable={!disabled}
-          selectionColor={Brand.primary}
+          selectionColor={theme.actionPrimary}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmitEditing={() => {
@@ -112,35 +118,23 @@ const styles = StyleSheet.create({
   },
   box: {
     flex: 1,
-    height: 56,
-    borderRadius: 12,
+    height: 54,
+    borderRadius: Radius.medium,
     borderWidth: 1.5,
-    borderColor: Brand.divider,
-    backgroundColor: Brand.inputBackground,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxFocused: {
-    borderColor: Brand.primary,
-  },
-  boxError: {
-    borderColor: Brand.error,
-  },
-  boxFilled: {
-    borderColor: Brand.primary,
-    backgroundColor: Brand.white,
-  },
   boxText: {
-    color: Brand.text,
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: FontFamilies.bold,
+    fontSize: 20,
+    fontVariant: ['tabular-nums'],
   },
   hiddenInput: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 56,
+    height: 54,
     opacity: 0,
   },
 });

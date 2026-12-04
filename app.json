@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "eYatra",
+    "name": "Gantbya Pay",
     "slug": "eyatra",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eyatra",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.tappay.mobile",
@@ -41,7 +41,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#111111",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -60,9 +60,13 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "d5a2c1f0-dfd8-41f1-b3d2-e514ac8a130c"
+        "projectId": "7d950950-281b-46ef-b069-2f2467b3d57f"
       }
     },
     "owner": "testafds"

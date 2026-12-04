@@ -1,20 +1,12 @@
-import { AppText } from '@/components/typography/app-text';
-/**
- * Document image upload component.
- *
- * Wraps `expo-image-picker` so the user can pick an identity document photo
- * from their gallery (or take one with the camera). Shows a placeholder
- * when no image is selected, a preview with remove/replace actions when
- * one is. No network upload happens here — the selected image lives in
- * local form state only.
- */
-
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/typography/app-text';
+import { IconSizes, Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
+import { useTheme } from '@/hooks/use-theme';
 
 import type { DocumentImage } from '../types';
 
@@ -33,6 +25,7 @@ export function DocumentUpload({
   onChange,
   required,
 }: DocumentUploadProps) {
+  const theme = useTheme();
   const [permissionStatus, setPermissionStatus] = useState<'undetermined' | 'granted' | 'denied'>(
     'undetermined',
   );
@@ -88,37 +81,36 @@ export function DocumentUpload({
     });
   };
 
-  const handleRemove = () => {
-    onChange(null);
-  };
-
   return (
     <View style={styles.field}>
       <View style={styles.labelRow}>
-        <AppText style={styles.fieldLabel}>{label}</AppText>
-        {required && <AppText style={styles.requiredMark}>*</AppText>}
+        <AppText style={[styles.fieldLabel, { color: theme.text }]}>{label}</AppText>
+        {required ? <AppText style={[styles.requiredMark, { color: theme.error }]}>*</AppText> : null}
       </View>
-      {hint && <AppText style={styles.hint}>{hint}</AppText>}
+      {hint ? <AppText style={[styles.hint, { color: theme.textSecondary }]}>{hint}</AppText> : null}
 
       {value ? (
         <View style={styles.previewContainer}>
-          <Image source={{ uri: value.uri }} style={styles.preview} />
+          <Image
+            source={{ uri: value.uri }}
+            style={[styles.preview, { backgroundColor: theme.surfaceSecondary }]}
+          />
           <View style={styles.previewActions}>
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
-              style={styles.actionButton}
+              style={[styles.actionButton, { backgroundColor: theme.surfaceSecondary }]}
               onPress={openPicker}
             >
-              <AppText style={styles.actionText}>Replace</AppText>
+              <AppText style={[styles.actionText, { color: theme.actionPrimary }]}>Replace</AppText>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
-              style={[styles.actionButton, styles.actionButtonDanger]}
-              onPress={handleRemove}
+              style={[styles.actionButton, { backgroundColor: theme.dangerSoft }]}
+              onPress={() => onChange(null)}
             >
-              <AppText style={styles.actionTextDanger}>Remove</AppText>
+              <AppText style={[styles.actionText, { color: theme.danger }]}>Remove</AppText>
             </Pressable>
           </View>
         </View>
@@ -126,15 +118,25 @@ export function DocumentUpload({
         <Pressable
           accessibilityRole="button"
           onPress={openPicker}
-          style={styles.placeholder}
+          style={[
+            styles.placeholder,
+            {
+              backgroundColor: theme.surfacePrimary,
+              borderColor: theme.border,
+            },
+          ]}
         >
           <SymbolView
-            name={{ ios: 'photo.fill', android: 'photo', web: 'photo' }}
-            size={26}
-            tintColor={Brand.teal.primary}
+            name={{ ios: 'photo', android: 'photo', web: 'photo' }}
+            size={IconSizes.large}
+            tintColor={theme.actionPrimary}
           />
-          <AppText style={styles.placeholderText}>Add photo</AppText>
-          <AppText style={styles.placeholderHint}>Tap to select from gallery</AppText>
+          <AppText style={[styles.placeholderText, { color: theme.actionPrimary }]}>
+            Add photo
+          </AppText>
+          <AppText style={[styles.placeholderHint, { color: theme.textMuted }]}>
+            Select from gallery
+          </AppText>
         </Pressable>
       )}
     </View>
@@ -143,7 +145,7 @@ export function DocumentUpload({
 
 const styles = StyleSheet.create({
   field: {
-    gap: Spacing.one,
+    gap: 6,
   },
   labelRow: {
     flexDirection: 'row',
@@ -151,38 +153,33 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   fieldLabel: {
-    color: Brand.text,
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FontFamilies.medium,
+    fontSize: 13,
   },
   requiredMark: {
-    color: Brand.error,
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: FontFamilies.bold,
+    fontSize: 13,
   },
   hint: {
-    color: Brand.textSecondary,
+    fontFamily: FontFamilies.regular,
     fontSize: 12,
     lineHeight: 17,
   },
   placeholder: {
-    height: 120,
-    borderRadius: 14,
-    backgroundColor: Brand.inputBackground,
-    borderWidth: 1.5,
-    borderColor: Brand.divider,
+    height: 112,
+    borderRadius: Radius.medium,
+    borderWidth: 1,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.half,
+    gap: 4,
   },
   placeholderText: {
-    color: Brand.teal.primary,
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 14,
   },
   placeholderHint: {
-    color: Brand.textSecondary,
+    fontFamily: FontFamilies.regular,
     fontSize: 12,
   },
   previewContainer: {
@@ -191,8 +188,7 @@ const styles = StyleSheet.create({
   preview: {
     width: '100%',
     height: 160,
-    borderRadius: 14,
-    backgroundColor: Brand.inputBackground,
+    borderRadius: Radius.medium,
   },
   previewActions: {
     flexDirection: 'row',
@@ -200,22 +196,12 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    backgroundColor: Brand.inputBackground,
+    paddingVertical: 10,
+    borderRadius: Radius.small,
     alignItems: 'center',
   },
-  actionButtonDanger: {
-    backgroundColor: '#FEE2E2',
-  },
   actionText: {
-    color: Brand.teal.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  actionTextDanger: {
-    color: Brand.error,
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FontFamilies.semiBold,
+    fontSize: 13,
   },
 });

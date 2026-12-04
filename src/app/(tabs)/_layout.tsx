@@ -1,12 +1,15 @@
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function TabsLayout() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -17,20 +20,19 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: theme.surfacePrimary,
           borderTopColor: theme.border,
-          borderTopWidth: 1,
-          elevation: 8,
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: theme.isDark ? 0.25 : 0.05,
-          shadowRadius: 8,
-          height: Platform.OS === 'ios' ? 84 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          overflow: 'visible',
+          elevation: 0,
+          shadowOpacity: 0,
+          height: 58 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
           ...Typography.navigationLabel,
           fontSize: 11,
-          fontWeight: '500',
+          fontWeight: '600',
+          marginTop: 2,
         },
       }}
     >
@@ -65,15 +67,15 @@ export default function TabsLayout() {
         name="scan"
         options={{
           title: 'Scan',
+          tabBarIconStyle: styles.scanIconWrap,
           tabBarIcon: ({ focused }) => (
             <View
               style={[
-                styles.scanButton,
+                styles.scanCenterButton,
                 {
-                  backgroundColor: theme.actionPrimary,
+                  backgroundColor: focused ? theme.actionPrimaryPressed : theme.actionPrimary,
                   borderColor: theme.surfacePrimary,
                 },
-                focused && { backgroundColor: theme.primaryDark },
               ]}
             >
               <SymbolView
@@ -92,7 +94,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <SymbolView
               name={{
-                ios: focused ? 'creditcard.fill' : 'creditcard',
+                ios: focused ? 'wallet.pass.fill' : 'wallet.pass',
                 android: 'account_balance_wallet',
                 web: 'account_balance_wallet',
               }}
@@ -136,18 +138,21 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  scanButton: {
-    width: 50,
-    height: 50,
-    marginTop: -22,
-    borderRadius: 25,
+  scanIconWrap: {
+    overflow: 'visible',
+  },
+  scanCenterButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    marginTop: -24,
+    borderWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
-    shadowColor: '#C1121F',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    elevation: 4,
   },
 });

@@ -357,7 +357,7 @@ export default function CompanyPortalScreen() {
   // Logout implementation with confirmation
   const confirmLogout = useCallback(() => {
     Alert.alert(
-      'Sign Out of Tap & Pay',
+      'Sign Out of Gantbya Pay',
       'Are you sure you want to sign out of this Company Admin account? Your local session will be securely cleared.',
       [
         { text: 'Cancel', style: 'cancel' },

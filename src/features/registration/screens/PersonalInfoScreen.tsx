@@ -1,8 +1,6 @@
-import { AppText } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,11 +10,13 @@ import {
   View,
   type TextInput,
 } from 'react-native';
-import { SymbolView } from 'expo-symbols';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/typography/app-text';
+import { AppBackButton } from '@/components/ui/app-back-button';
+import { PrimaryButton } from '@/components/ui/primary-button';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { Spacing } from '@/constants/theme';
 import { FontFamilies } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -25,21 +25,23 @@ import { BsDatePickerModal } from '../components/BsDatePickerModal';
 import { DatePickerField } from '../components/DatePickerField';
 import { FormTextField, VisibilityToggle } from '../components/FormTextField';
 import { useRegistration } from '../RegistrationContext';
-import { validatePersonalInfo } from '../validation';
-import { convertAdToBs, convertBsToAd, formatBsIso, todayAdIso, type BsDate } from '../utils/nepaliDate';
 import type { PersonalInfo } from '../types';
+import { convertAdToBs, convertBsToAd, formatBsIso, todayAdIso, type BsDate } from '../utils/nepaliDate';
+import { validatePersonalInfo } from '../validation';
+
+type InputInstance = ComponentRef<typeof TextInput>;
 
 export function PersonalInfoScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { data, setPersonal } = useRegistration();
   const [personal, setLocalPersonal] = useState<PersonalInfo>(data.personal);
-  const nameNepaliRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
-  const addressRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const nameNepaliRef = useRef<InputInstance>(null);
+  const emailRef = useRef<InputInstance>(null);
+  const phoneRef = useRef<InputInstance>(null);
+  const addressRef = useRef<InputInstance>(null);
+  const passwordRef = useRef<InputInstance>(null);
+  const confirmPasswordRef = useRef<InputInstance>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof PersonalInfo, string>>>({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -98,10 +100,6 @@ export function PersonalInfoScreen() {
     router.push('/register/user-type');
   };
 
-  const goBack = () => {
-    router.replace('/login');
-  };
-
   const goToLogin = () => {
     router.replace('/login');
   };
@@ -109,7 +107,7 @@ export function PersonalInfoScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
 
@@ -117,20 +115,27 @@ export function PersonalInfoScreen() {
       <View
         style={[
           styles.headerRow,
-          { paddingTop: insets.top + Spacing.two, paddingHorizontal: Spacing.four },
+          {
+            paddingTop: insets.top + Spacing.two,
+            paddingHorizontal: 20,
+            backgroundColor: theme.surfacePrimary,
+            borderBottomColor: theme.border,
+          },
         ]}
       >
-        <AppBackButton
-          accessibilityLabel="Go back to login"
-          onPress={goBack}
-        />
+        <AppBackButton accessibilityLabel="Go back to login" onPress={goToLogin} />
 
         <View style={styles.stepIndicator}>
           <AppText style={[styles.stepLabel, { color: theme.textSecondary }]}>
             Step 1 of 5
           </AppText>
-          <View style={[styles.progressTrack, { backgroundColor: theme.borderLight }]}>
-            <View style={[styles.progressFill, { width: '20%' }]} />
+          <View style={[styles.progressTrack, { backgroundColor: theme.surfaceSecondary }]}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: '20%', backgroundColor: theme.actionPrimary },
+              ]}
+            />
           </View>
         </View>
       </View>
@@ -146,24 +151,17 @@ export function PersonalInfoScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headingBlock}>
-          <AppText style={styles.eyebrow}>eYATRA · NEPAL TRANSIT</AppText>
-          <AppText style={[styles.title, { color: theme.text }]}>Create Account</AppText>
+          <AppText style={[styles.title, { color: theme.text }]}>Create account</AppText>
           <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Enter your personal details to begin seamless transit travel
+            Enter your personal details to set up your Gantbya Pay account.
           </AppText>
         </View>
 
-        {/* Personal Details Section */}
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: theme.isDark ? '#002235' : Palette.white,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <AppText style={styles.sectionTitle}>Personal Details</AppText>
+        {/* Personal Details */}
+        <View style={styles.section}>
+          <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Personal details
+          </AppText>
           <FormTextField
             label="Full Name (English)"
             placeholder="e.g. Aarav Sharma"
@@ -191,17 +189,13 @@ export function PersonalInfoScreen() {
           />
         </View>
 
-        {/* Contact Information Section */}
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: theme.isDark ? '#002235' : Palette.white,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <AppText style={styles.sectionTitle}>Contact &amp; Address</AppText>
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+        {/* Contact & Address */}
+        <View style={styles.section}>
+          <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Contact &amp; address
+          </AppText>
           <FormTextField
             label="Email Address"
             placeholder="you@example.com"
@@ -233,7 +227,6 @@ export function PersonalInfoScreen() {
             blurOnSubmit={false}
             onSubmitEditing={() => addressRef.current?.focus()}
           />
-
           <FormTextField
             label="Home / Work Address"
             placeholder="e.g. Kathmandu, Ward No. 4"
@@ -249,17 +242,13 @@ export function PersonalInfoScreen() {
           />
         </View>
 
-        {/* Date of Birth Section */}
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: theme.isDark ? '#002235' : Palette.white,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <AppText style={styles.sectionTitle}>Date of Birth</AppText>
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+        {/* Date of Birth */}
+        <View style={styles.section}>
+          <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Date of birth
+          </AppText>
           <DatePickerField
             label="Date of Birth (AD)"
             placeholder="Select Gregorian date"
@@ -277,24 +266,20 @@ export function PersonalInfoScreen() {
             required
             suffix="BS"
           />
-          {personal.dateOfBirthAD && personal.dateOfBirthBS && !errors.dateOfBirthAD && (
-            <AppText style={[styles.syncHint, { color: theme.textSecondary }]}>
-              Filled automatically from your other calendar selection
+          {personal.dateOfBirthAD && personal.dateOfBirthBS && !errors.dateOfBirthAD ? (
+            <AppText style={[styles.syncHint, { color: theme.textMuted }]}>
+              AD and BS dates stay synced automatically.
             </AppText>
-          )}
+          ) : null}
         </View>
 
-        {/* Security Section */}
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: theme.isDark ? '#002235' : Palette.white,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <AppText style={styles.sectionTitle}>Security &amp; Password</AppText>
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+        {/* Security */}
+        <View style={styles.section}>
+          <AppText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Account password
+          </AppText>
           <FormTextField
             label="Password"
             placeholder="Create password (min. 8 characters)"
@@ -333,38 +318,16 @@ export function PersonalInfoScreen() {
           />
         </View>
 
-        {formError && (
-          <View style={styles.errorBox}>
-            <AppText style={styles.formError}>{formError}</AppText>
-          </View>
-        )}
+        {formError ? <StatusBanner tone="error" message={formError} /> : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleContinue}
-          style={styles.continueButton}
-        >
-          <LinearGradient
-            colors={[Palette.crimsonRed, Palette.deepMaroon]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.continueGradient}
-          >
-            <AppText style={styles.continueText}>Continue to User Type</AppText>
-            <SymbolView
-              name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-              size={16}
-              tintColor={Palette.white}
-            />
-          </LinearGradient>
-        </Pressable>
+        <PrimaryButton label="Continue" onPress={handleContinue} />
 
         <View style={styles.loginRow}>
           <AppText style={[styles.loginPrompt, { color: theme.textSecondary }]}>
             Already have an account?
           </AppText>
           <Pressable accessibilityRole="button" hitSlop={8} onPress={goToLogin}>
-            <AppText style={styles.loginLink}>Login to eYatra</AppText>
+            <AppText style={[styles.loginLink, { color: theme.actionPrimary }]}>Sign in</AppText>
           </Pressable>
         </View>
       </ScrollView>
@@ -400,54 +363,40 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: Spacing.two,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 14,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   stepIndicator: {
     flex: 1,
-    gap: Spacing.one,
+    gap: 6,
   },
   stepLabel: {
-    fontFamily: FontFamilies.semiBold,
+    fontFamily: FontFamilies.medium,
     fontSize: 12,
   },
   progressTrack: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: Palette.crimsonRed,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-    gap: Spacing.four,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 20,
   },
   headingBlock: {
     gap: 4,
   },
-  eyebrow: {
-    color: Palette.crimsonRed,
-    fontFamily: FontFamilies.extraBold,
-    fontSize: 11,
-    letterSpacing: 1,
-  },
   title: {
-    fontFamily: FontFamilies.extraBold,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.4,
+    fontFamily: FontFamilies.bold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontFamily: FontFamilies.regular,
@@ -455,77 +404,35 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   section: {
-    gap: Spacing.three,
-    padding: Spacing.four,
-    borderRadius: 20,
-    borderWidth: 1,
-    shadowColor: Palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    gap: 14,
   },
   sectionTitle: {
-    color: Palette.crimsonRed,
-    fontFamily: FontFamilies.bold,
+    fontFamily: FontFamilies.semiBold,
     fontSize: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   syncHint: {
     fontFamily: FontFamilies.regular,
     fontSize: 12,
     lineHeight: 16,
   },
-  errorBox: {
-    backgroundColor: '#FDF0D5',
-    borderColor: Palette.crimsonRed,
-    borderWidth: 1,
-    padding: 12,
-    borderRadius: 12,
-  },
-  formError: {
-    color: Palette.crimsonRed,
-    fontFamily: FontFamilies.medium,
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  continueButton: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: Palette.crimsonRed,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-    marginTop: 4,
-  },
-  continueGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    gap: 8,
-  },
-  continueText: {
-    fontFamily: FontFamilies.bold,
-    fontSize: 15,
-    color: Palette.white,
-  },
   loginRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.one,
-    paddingTop: Spacing.two,
+    gap: 6,
+    paddingVertical: 4,
   },
   loginPrompt: {
     fontFamily: FontFamilies.regular,
     fontSize: 14,
   },
   loginLink: {
-    color: Palette.crimsonRed,
-    fontFamily: FontFamilies.bold,
+    fontFamily: FontFamilies.semiBold,
     fontSize: 14,
   },
 });

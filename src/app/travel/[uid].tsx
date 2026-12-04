@@ -1,21 +1,19 @@
-import { AppText } from '@/components/typography/app-text';
-import { AppBackButton } from '@/components/ui/app-back-button';
-import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
-import { Palette, SemanticColors, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/typography/app-text';
+import { TransactionSkeleton } from '@/components/skeletons/ScreenSkeletons';
+import { AppScreenHeader } from '@/components/ui/app-screen-header';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBanner } from '@/components/ui/status-banner';
+import { IconSizes, Radius, Spacing } from '@/constants/theme';
+import { FontFamilies } from '@/constants/typography';
 import { getTravelRecord } from '@/features/passenger/services/passengerApi';
 import { useTheme } from '@/hooks/use-theme';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export default function TravelDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -50,97 +48,62 @@ export default function TravelDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <AppScreenHeader title="Journey Receipt" />
 
-      <LinearGradient
-        colors={['#003049', '#001824']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.header, { paddingTop: insets.top + 12 }]}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + Spacing.five },
+        ]}
       >
-        <AppBackButton />
-        <AppText style={styles.headerTitle}>Journey Receipt</AppText>
-        <View style={styles.headerSpacer} />
-      </LinearGradient>
-
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}>
         {loading ? (
           <TransactionSkeleton count={1} />
         ) : error ? (
-          <View style={[styles.errorBox, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
-            <AppText style={[styles.errorText, { color: theme.text }]}>{error}</AppText>
-          </View>
+          <StatusBanner tone="error" message={error} />
         ) : record ? (
-          <View style={[styles.receiptContainer, { backgroundColor: theme.surfacePrimary, borderColor: theme.border }]}>
-            <LinearGradient
-              colors={['#003049', '#001824']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ticketTop}
-            >
-              <View style={styles.iconCircle}>
+          <View
+            style={[
+              styles.receiptContainer,
+              { backgroundColor: theme.surfacePrimary, borderColor: theme.border },
+            ]}
+          >
+            <View style={styles.ticketTop}>
+              <View style={[styles.iconCircle, { backgroundColor: theme.brandSoft }]}>
                 <SymbolView
-                  name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                  size={36}
-                  tintColor={SemanticColors.success}
+                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                  size={IconSizes.large}
+                  tintColor={theme.actionPrimary}
                 />
               </View>
-              <AppText style={styles.paidTitle}>Transit Fare Paid</AppText>
-              <AppText style={styles.amountLarge}>{fareFormatted}</AppText>
-              <View style={styles.statusBadge}>
-                <AppText style={styles.statusLabel}>{record.status?.toUpperCase() || 'COMPLETED'}</AppText>
-              </View>
-            </LinearGradient>
-
-            <View style={styles.perforationRow}>
-              <View style={[styles.circleCutLeft, { backgroundColor: theme.background }]} />
-              <View style={[styles.dashedLine, { borderColor: theme.border }]} />
-              <View style={[styles.circleCutRight, { backgroundColor: theme.background }]} />
+              <AppText style={[styles.paidTitle, { color: theme.textSecondary }]}>
+                Transit fare paid
+              </AppText>
+              <AppText style={[styles.amountLarge, { color: theme.text }]}>
+                {fareFormatted}
+              </AppText>
+              <StatusBadge
+                label={record.status?.toUpperCase() || 'COMPLETED'}
+                tone="success"
+              />
             </View>
 
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
             <View style={styles.ticketBody}>
-              <View style={styles.row}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>Route</AppText>
-                <AppText style={[styles.value, { color: theme.text }]}>{record.route?.name || record.route_name || 'Transit Route'}</AppText>
-              </View>
-
-              <View style={styles.row}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>Bus Number</AppText>
-                <AppText style={[styles.value, { color: theme.text }]}>{record.bus?.bus_number || record.bus_number || 'Standard Bus'}</AppText>
-              </View>
-
-              <View style={styles.row}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>Operator</AppText>
-                <AppText style={[styles.value, { color: theme.text }]}>{record.company?.name || record.company_name || 'Nepal Public Transit'}</AppText>
-              </View>
-
-              <View style={styles.row}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>From</AppText>
-                <AppText style={[styles.value, { color: theme.text }]}>{record.boarding_stop?.name || record.boarding_stop || 'Stop Origin'}</AppText>
-              </View>
-
-              <View style={styles.row}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>To</AppText>
-                <AppText style={[styles.value, { color: theme.text }]}>{record.exit_stop?.name || record.exit_stop || 'Stop Destination'}</AppText>
-              </View>
-
-              {record.distance_km && (
-                <View style={styles.row}>
-                  <AppText style={[styles.label, { color: theme.textMuted }]}>Distance</AppText>
-                  <AppText style={[styles.value, { color: theme.text }]}>{record.distance_km} km</AppText>
-                </View>
-              )}
-
-              {record.boarded_at && (
-                <View style={styles.row}>
-                  <AppText style={[styles.label, { color: theme.textMuted }]}>Boarded At</AppText>
-                  <AppText style={[styles.value, { color: theme.text }]}>{new Date(record.boarded_at).toLocaleString()}</AppText>
-                </View>
-              )}
-
-              <View style={[styles.row, { borderTopWidth: 1, borderTopColor: theme.border, paddingTop: Spacing.three }]}>
-                <AppText style={[styles.label, { color: theme.textMuted }]}>Travel UID</AppText>
-                <AppText style={[styles.value, styles.uidText, { color: theme.textSecondary }]}>{record.travel_uid || uid}</AppText>
+              <ReceiptRow label="Route" value={record.route?.name || record.route_name || 'Transit Route'} />
+              <ReceiptRow label="Bus Number" value={record.bus?.bus_number || record.bus_number || 'Standard Bus'} />
+              <ReceiptRow label="Operator" value={record.company?.name || record.company_name || 'Nepal Public Transit'} />
+              <ReceiptRow label="From" value={record.boarding_stop?.name || record.boarding_stop || 'Origin'} />
+              <ReceiptRow label="To" value={record.exit_stop?.name || record.exit_stop || 'Destination'} />
+              {record.distance_km ? (
+                <ReceiptRow label="Distance" value={`${record.distance_km} km`} />
+              ) : null}
+              {record.boarded_at ? (
+                <ReceiptRow label="Boarded At" value={new Date(record.boarded_at).toLocaleString()} />
+              ) : null}
+              <View style={[styles.uidDivider, { borderTopColor: theme.border }]}>
+                <ReceiptRow label="Travel UID" value={record.travel_uid || uid} mono />
               </View>
             </View>
           </View>
@@ -150,149 +113,99 @@ export default function TravelDetailScreen() {
   );
 }
 
+function ReceiptRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.row}>
+      <AppText style={[styles.label, { color: theme.textMuted }]}>{label}</AppText>
+      <AppText
+        style={[
+          styles.value,
+          { color: mono ? theme.textSecondary : theme.text },
+          mono && styles.mono,
+        ]}
+      >
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingBottom: 20,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(253,240,213,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerSpacer: {
-    width: 38,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Palette.warmCream,
-    letterSpacing: -0.2,
-  },
+  container: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.five,
-    gap: Spacing.three,
-  },
-  loadingBox: {
-    padding: Spacing.six,
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  loadingText: {
-    fontSize: 13,
-  },
-  errorBox: {
-    borderRadius: 18,
-    padding: Spacing.four,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  errorText: {
-    fontSize: 13,
-    fontWeight: '600',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    gap: 16,
   },
   receiptContainer: {
-    borderRadius: 22,
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    borderWidth: 1,
-    shadowColor: '#001824',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
   },
   ticketTop: {
-    padding: Spacing.five,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
     alignItems: 'center',
-    gap: Spacing.one,
-    minHeight: 210,
-    justifyContent: 'center',
+    gap: 8,
   },
   iconCircle: {
-    marginBottom: Spacing.two,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   paidTitle: {
+    fontFamily: FontFamilies.medium,
     fontSize: 13,
-    color: 'rgba(253,240,213,0.72)',
-    fontWeight: '600',
   },
   amountLarge: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: Palette.warmCream,
+    fontFamily: FontFamilies.bold,
+    fontSize: 30,
     letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
-  statusBadge: {
-    backgroundColor: 'rgba(253,240,213,0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(253,240,213,0.16)',
-  },
-  statusLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Palette.warmCream,
-    letterSpacing: 0.6,
-  },
-  perforationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 24,
-  },
-  circleCutLeft: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    marginLeft: -10,
-  },
-  circleCutRight: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    marginRight: -10,
-  },
-  dashedLine: {
-    flex: 1,
-    height: 1,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    marginHorizontal: Spacing.two,
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   ticketBody: {
-    padding: Spacing.five,
-    gap: Spacing.three,
+    padding: 20,
+    gap: 12,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 12,
   },
   label: {
+    fontFamily: FontFamilies.regular,
     fontSize: 13,
-    fontWeight: '500',
+    flex: 1,
   },
   value: {
+    fontFamily: FontFamilies.medium,
     fontSize: 13,
-    fontWeight: '600',
     textAlign: 'right',
-    maxWidth: '65%',
+    flex: 1.4,
   },
-  uidText: {
+  uidDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    marginTop: 4,
+  },
+  mono: {
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
 });

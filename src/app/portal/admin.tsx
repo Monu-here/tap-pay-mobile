@@ -72,7 +72,7 @@ const SETTINGS_CATEGORIES: {
   status: 'editable' | 'limited' | 'read-only' | 'unavailable';
 }[] = [
   { id: 'general', title: 'General platform settings', description: 'Platform identity, support contacts, language, timezone, notices and help links.', status: 'editable' },
-  { id: 'appearance', title: 'Branding and appearance', description: 'The mobile app uses the Tap & Pay light teal palette. Custom colors and per-company themes are not supported.', status: 'read-only' },
+  { id: 'appearance', title: 'Branding and appearance', description: 'The mobile app uses the Gantbya Pay green and neutral palette. Custom colors and per-company themes are not supported.', status: 'read-only' },
   { id: 'transport', title: 'Transport and fare policies', description: 'Current wallet fare guardrails are enforced. Fare rules remain managed through company fare workflows.', status: 'limited' },
   { id: 'payments', title: 'Payments and wallets', description: 'Wallet top-up and balance limits are editable. Provider credentials and payment verification remain server-managed.', status: 'limited' },
   { id: 'companies', title: 'Company management policies', description: 'Control whether platform company registrations are accepted and whether newly created companies must remain pending approval.', status: 'editable' },
@@ -702,44 +702,56 @@ export default function AdminPortalScreen() {
     setCompanyDetailVisible(false);
   }, [hasUnsavedStaffDraft, invitingStaff]);
 
-  useEffect(() => navigation.addListener('beforeRemove', (event) => {
-    if (allowRouteRemovalRef.current) return;
+  useEffect(() => {
+    type BeforeRemoveEvent = {
+      preventDefault: () => void;
+      data?: { action?: Parameters<typeof navigation.dispatch>[0] };
+    };
+    const addListener = navigation.addListener as unknown as (
+      type: 'beforeRemove',
+      listener: (event: BeforeRemoveEvent) => void,
+    ) => () => void;
+    return addListener('beforeRemove', (event) => {
+      if (allowRouteRemovalRef.current) return;
 
-    if (companyModalVisible) {
-      event.preventDefault();
-      closeCompanyModal();
-      return;
-    }
-    if (companyDetailVisible) {
-      event.preventDefault();
-      closeCompanyDetails();
-      return;
-    }
-    if (accountModalVisible) {
-      event.preventDefault();
-      setAccountModalVisible(false);
-      return;
-    }
-    if (activeTab !== 'settings' || !hasUnsavedSettings) return;
+      if (companyModalVisible) {
+        event.preventDefault();
+        closeCompanyModal();
+        return;
+      }
+      if (companyDetailVisible) {
+        event.preventDefault();
+        closeCompanyDetails();
+        return;
+      }
+      if (accountModalVisible) {
+        event.preventDefault();
+        setAccountModalVisible(false);
+        return;
+      }
+      if (activeTab !== 'settings' || !hasUnsavedSettings) return;
 
-    event.preventDefault();
-    if (settingsSaving) {
-      Alert.alert('Settings are being saved', 'Wait for the save to finish before leaving this screen.');
-      return;
-    }
-    Alert.alert('Discard unsaved settings?', 'Your platform settings edits have not been saved.', [
-      { text: 'Keep editing', style: 'cancel' },
-      {
-        text: 'Discard and leave',
-        style: 'destructive',
-        onPress: () => {
-          setSettingsDraft(settings);
-          setSettingsReason('');
-          navigation.dispatch(event.data.action);
+      event.preventDefault();
+      if (settingsSaving) {
+        Alert.alert('Settings are being saved', 'Wait for the save to finish before leaving this screen.');
+        return;
+      }
+      Alert.alert('Discard unsaved settings?', 'Your platform settings edits have not been saved.', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard and leave',
+          style: 'destructive',
+          onPress: () => {
+            setSettingsDraft(settings);
+            setSettingsReason('');
+            if (event.data?.action) {
+              navigation.dispatch(event.data.action);
+            }
+          },
         },
-      },
-    ]);
-  }), [
+      ]);
+    });
+  }, [
     accountModalVisible,
     activeTab,
     closeCompanyDetails,
@@ -794,21 +806,6 @@ export default function AdminPortalScreen() {
     );
   };
 
-  const handleAdminBack = () => {
-    if (companyModalVisible) {
-      closeCompanyModal();
-      return;
-    }
-    if (companyDetailVisible) {
-      closeCompanyDetails();
-      return;
-    }
-    if (accountModalVisible) {
-      setAccountModalVisible(false);
-      return;
-    }
-    if (router.canGoBack()) router.back();
-  };
   const settingsGroupIsDirty = (group: 'general' | 'policy' | 'location' | 'verification' | 'security' | 'companies') =>
     Boolean(settings && settingsDraft &&
       JSON.stringify(settings[group]) !== JSON.stringify(settingsDraft[group]));
@@ -1528,7 +1525,7 @@ export default function AdminPortalScreen() {
               <View style={styles.emptyBox}><AppText style={styles.emptyText}>No payment attempts were recorded in this period.</AppText></View>
             ) : null}
             {paymentCursor ? <LoadMoreButton busy={moreBusy} onPress={() => void loadMore('payments')} styles={styles} /> : null}
-            <AppText style={styles.sectionTitle}>Tap & Pay QR transport transactions</AppText>
+            <AppText style={styles.sectionTitle}>Gantbya Pay QR transport transactions</AppText>
             <View style={styles.paymentSummaryRow}>
               {Object.entries(qrPaymentSummary).map(([status, summary]) => (
                 <View key={status} style={styles.paymentSummaryCard}>
