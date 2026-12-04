@@ -3,7 +3,6 @@ import { SymbolView } from 'expo-symbols';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Radius } from '@/constants/theme';
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -81,7 +80,7 @@ export default function TabsLayout() {
             >
               <SymbolView
                 name={{ ios: 'qrcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' }}
-                size={20}
+                size={24}
                 tintColor="#FFFFFF"
               />
             </View>
