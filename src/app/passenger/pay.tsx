@@ -214,72 +214,74 @@ export default function PassengerPayScreen() {
       {isScannerActive && permission?.granted ? (
         /* Focused Camera Scanner Mode */
         <View style={styles.scannerRoot}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            enableTorch={torchOn}
-            onBarcodeScanned={loading ? undefined : ({ data }) => void handleScan(data)}
-          />
+          <View style={styles.cameraStage}>
+            <CameraView
+              style={StyleSheet.absoluteFill}
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+              enableTorch={torchOn}
+              onBarcodeScanned={loading ? undefined : ({ data }) => void handleScan(data)}
+            />
 
-          {/* Top Bar Overlay */}
-          <View style={[styles.cameraTopBar, { paddingTop: insets.top + 10 }]}>
-            <AppBackButton tone="overlay" fallbackHref="/(tabs)/home" />
-            <View style={styles.cameraHeaderCenter}>
-              <AppText style={styles.cameraHeaderTitle}>Scan &amp; Pay</AppText>
-              <AppText style={styles.cameraHeaderSub}>Align driver QR inside frame</AppText>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
-              onPress={() => setTorchOn((prev) => !prev)}
-              style={[styles.torchButton, torchOn && styles.torchButtonActive]}
-              hitSlop={8}
-            >
-              <SymbolView
-                name={{
-                  ios: torchOn ? 'bolt.fill' : 'bolt.slash',
-                  android: torchOn ? 'flash_on' : 'flash_off',
-                  web: torchOn ? 'flash_on' : 'flash_off',
-                }}
-                size={IconSizes.medium}
-                tintColor={torchOn ? '#FBBF24' : '#FFFFFF'}
-              />
-            </Pressable>
-          </View>
-
-          {/* Viewfinder Mask & Green Reticle */}
-          <View style={styles.viewfinderOverlay} pointerEvents="none">
-            <View style={styles.maskTop} />
-            <View style={styles.maskMiddleRow}>
-              <View style={styles.maskSide} />
-              <View style={styles.reticleFrame}>
-                <View style={[styles.corner, styles.cornerTL]} />
-                <View style={[styles.corner, styles.cornerTR]} />
-                <View style={[styles.corner, styles.cornerBL]} />
-                <View style={[styles.corner, styles.cornerBR]} />
-
-                {loading ? (
-                  <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                    <AppText style={styles.loadingReticleText}>Verifying fare…</AppText>
-                  </View>
-                ) : null}
+            {/* Top Bar Overlay */}
+            <View style={[styles.cameraTopBar, { paddingTop: insets.top + 10 }]}>
+              <AppBackButton tone="overlay" fallbackHref="/(tabs)/home" />
+              <View style={styles.cameraHeaderCenter}>
+                <AppText style={styles.cameraHeaderTitle}>Scan &amp; Pay</AppText>
+                <AppText style={styles.cameraHeaderSub}>Align driver QR inside frame</AppText>
               </View>
-              <View style={styles.maskSide} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
+                onPress={() => setTorchOn((prev) => !prev)}
+                style={[styles.torchButton, torchOn && styles.torchButtonActive]}
+                hitSlop={8}
+              >
+                <SymbolView
+                  name={{
+                    ios: torchOn ? 'bolt.fill' : 'bolt.slash',
+                    android: torchOn ? 'flash_on' : 'flash_off',
+                    web: torchOn ? 'flash_on' : 'flash_off',
+                  }}
+                  size={IconSizes.medium}
+                  tintColor={torchOn ? '#FBBF24' : '#FFFFFF'}
+                />
+              </Pressable>
             </View>
-            <View style={styles.maskBottom}>
-              {error ? (
-                <View style={styles.cameraErrorPill}>
-                  <AppText style={styles.cameraErrorText}>{error}</AppText>
-                  <Pressable onPress={reset} hitSlop={8}>
-                    <AppText style={styles.cameraRetryText}>Try again</AppText>
-                  </Pressable>
+
+            {/* Viewfinder Mask & Green Reticle */}
+            <View style={styles.viewfinderOverlay} pointerEvents="none">
+              <View style={styles.maskTop} />
+              <View style={styles.maskMiddleRow}>
+                <View style={styles.maskSide} />
+                <View style={styles.reticleFrame}>
+                  <View style={[styles.corner, styles.cornerTL]} />
+                  <View style={[styles.corner, styles.cornerTR]} />
+                  <View style={[styles.corner, styles.cornerBL]} />
+                  <View style={[styles.corner, styles.cornerBR]} />
+
+                  {loading ? (
+                    <View style={styles.loadingContainer}>
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <AppText style={styles.loadingReticleText}>Verifying fare…</AppText>
+                    </View>
+                  ) : null}
                 </View>
-              ) : (
-                <AppText style={styles.cameraInstruction}>
-                  Hold steady over the bus fare QR code
-                </AppText>
-              )}
+                <View style={styles.maskSide} />
+              </View>
+              <View style={styles.maskBottom}>
+                {error ? (
+                  <View style={styles.cameraErrorPill}>
+                    <AppText style={styles.cameraErrorText}>{error}</AppText>
+                    <Pressable onPress={reset} hitSlop={8}>
+                      <AppText style={styles.cameraRetryText}>Try again</AppText>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <AppText style={styles.cameraInstruction}>
+                    Hold steady over the bus fare QR code
+                  </AppText>
+                )}
+              </View>
             </View>
           </View>
 
@@ -290,7 +292,7 @@ export default function PassengerPayScreen() {
               {
                 backgroundColor: theme.surfacePrimary,
                 borderTopColor: theme.border,
-                paddingBottom: Math.max(insets.bottom, 16),
+                paddingBottom: Math.max(insets.bottom, 14),
               },
             ]}
           >
@@ -779,6 +781,11 @@ function TicketRow({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scannerRoot: { flex: 1, backgroundColor: '#000000' },
+  cameraStage: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+  },
   cameraTopBar: {
     position: 'absolute',
     top: 0,

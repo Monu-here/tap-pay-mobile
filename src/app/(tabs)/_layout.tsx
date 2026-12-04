@@ -3,7 +3,6 @@ import { SymbolView } from 'expo-symbols';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Radius } from '@/constants/theme';
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,6 +21,7 @@ export default function TabsLayout() {
           backgroundColor: theme.surfacePrimary,
           borderTopColor: theme.border,
           borderTopWidth: StyleSheet.hairlineWidth,
+          overflow: 'visible',
           elevation: 0,
           shadowOpacity: 0,
           height: 58 + bottomInset,
@@ -67,18 +67,20 @@ export default function TabsLayout() {
         name="scan"
         options={{
           title: 'Scan',
+          tabBarIconStyle: styles.scanIconWrap,
           tabBarIcon: ({ focused }) => (
             <View
               style={[
-                styles.scanPill,
+                styles.scanCenterButton,
                 {
                   backgroundColor: focused ? theme.actionPrimaryPressed : theme.actionPrimary,
+                  borderColor: theme.surfacePrimary,
                 },
               ]}
             >
               <SymbolView
                 name={{ ios: 'qrcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' }}
-                size={20}
+                size={24}
                 tintColor="#FFFFFF"
               />
             </View>
@@ -136,11 +138,21 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  scanPill: {
-    width: 44,
-    height: 30,
-    borderRadius: Radius.pill,
+  scanIconWrap: {
+    overflow: 'visible',
+  },
+  scanCenterButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    marginTop: -24,
+    borderWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    elevation: 4,
   },
 });
