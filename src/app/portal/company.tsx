@@ -1,9 +1,11 @@
 import {AppText, AppTextInput } from '@/components/typography/app-text';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
-import { Brand } from '@/constants/theme';
+import { Brand, SemanticColors } from '@/constants/theme';
 import {
   activateCompanyFareRule,
   cancelCompanyTrip,
@@ -40,8 +42,10 @@ import {
   storeCompanyBus,
   storeCompanyDriver,
   storeCompanyFareRule,
+  storeCompanyStop,
   storeCompanyRoute,
   storeCompanyTrip,
+  updateCompanyRoute,
   updateCompanyDriverStatus,
   updateCompanyDriverReportStatus,
   updateCompanyProfile,
@@ -63,7 +67,14 @@ import {
 import { getMe, logout } from '@/features/auth/services/auth';
 import { getSession, setSession, type SessionUser } from '@/features/auth/session';
 import { useNotificationCount } from '@/features/notifications/useNotificationCount';
-import { searchStops, type PublicStop } from '@/features/transit/services/transitApi';
+import {
+  getPlaceDetails,
+  searchPlaces,
+  searchStops,
+  type PlaceSuggestion,
+  type PublicStop,
+} from '@/features/transit/services/transitApi';
+import { RouteStopMap } from '@/features/admin/components/RouteStopMap';
 
 type DashboardPeriod = 'today' | '7d' | '30d';
 type MainTab = 'home' | 'operations' | 'fleet' | 'reports' | 'account';
@@ -86,6 +97,178 @@ function companyDateRange(period: DashboardPeriod) {
 
 function nextCursor(meta?: Record<string, unknown>): string | null {
   return typeof meta?.next_cursor === 'string' ? meta.next_cursor : null;
+}
+
+type StopSuggestionData = {
+  query: string;
+  stops: PublicStop[];
+  places: PlaceSuggestion[];
+  loading: boolean;
+  error: string | null;
+};
+
+type StopSuggestionState = StopSuggestionData & {
+  sessionToken: string;
+  resetSession: () => void;
+};
+
+function createPlacesSessionToken(): string {
+  return `eyatra-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
+function useStopSuggestions(query: string, selectedStop: PublicStop | null): StopSuggestionState {
+  const [state, setState] = useState<StopSuggestionData>({
+    query: '',
+    stops: [],
+    places: [],
+    loading: false,
+    error: null,
+  });
+  const sessionToken = useRef(createPlacesSessionToken());
+  const resetSession = useCallback(() => {
+    sessionToken.current = createPlacesSessionToken();
+  }, []);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2 || selectedStop?.name === term) return;
+
+    let active = true;
+    const requestSessionToken = sessionToken.current;
+    const timer = setTimeout(() => {
+      setState({ query: term, stops: [], places: [], loading: true, error: null });
+      void Promise.allSettled([
+        searchStops(term, 5),
+        searchPlaces(term, requestSessionToken),
+      ]).then(([stopResult, placeResult]) => {
+        if (!active) return;
+
+        const stopResponse = stopResult.status === 'fulfilled' ? stopResult.value : null;
+        const placeResponse = placeResult.status === 'fulfilled' ? placeResult.value : null;
+        const errors = [
+          stopResponse && !stopResponse.ok
+            ? stopResponse.message || 'Transit stop recommendations could not be loaded.'
+            : stopResponse
+              ? null
+              : 'Transit stop recommendations could not be loaded.',
+          placeResponse && !placeResponse.ok
+            ? placeResponse.message || 'Location recommendations could not be loaded.'
+            : placeResponse
+              ? null
+              : 'Location recommendations could not be loaded.',
+        ].filter((message): message is string => message !== null);
+
+        setState({
+          query: term,
+          stops: stopResponse?.ok && stopResponse.data ? stopResponse.data.stops : [],
+          places: placeResponse?.ok && placeResponse.data ? placeResponse.data.suggestions : [],
+          loading: false,
+          error: errors.length > 0 ? errors.join(' ') : null,
+        });
+      });
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, selectedStop]);
+
+  return { ...state, sessionToken: sessionToken.current, resetSession };
+}
+
+type StopSuggestionsProps = {
+  query: string;
+  selectedStop: PublicStop | null;
+  selectedLocation: boolean;
+  state: StopSuggestionState;
+  onSelectStop: (stop: PublicStop) => void;
+  onSelectPlace: (place: PlaceSuggestion, sessionToken: string) => void;
+};
+
+function StopSuggestions({
+  query,
+  selectedStop,
+  selectedLocation,
+  state,
+  onSelectStop,
+  onSelectPlace,
+}: StopSuggestionsProps) {
+  const term = query.trim();
+  if (
+    term.length < 2 ||
+    state.query !== term ||
+    selectedStop?.name === term ||
+    selectedLocation
+  ) return null;
+
+  const hasSuggestions = state.stops.length > 0 || state.places.length > 0;
+
+  return (
+    <View style={styles.stopSuggestions}>
+      <AppText style={styles.stopSuggestionHeading}>Recommendations</AppText>
+      {state.loading ? (
+        <View style={styles.stopSuggestionMessageRow}>
+          <ActivityIndicator size="small" color={Brand.primary} />
+          <AppText style={styles.stopSuggestionMessage}>Finding matching stops...</AppText>
+        </View>
+      ) : hasSuggestions ? (
+        <ScrollView
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+          style={styles.stopMatchesList}
+          contentContainerStyle={styles.stopMatchesContent}
+        >
+          {state.stops.length > 0 ? (
+            <>
+              <AppText style={styles.stopSuggestionSectionTitle}>Transit stops</AppText>
+              {state.stops.map((stop) => (
+                <Pressable
+                  key={`stop-${stop.id}`}
+                  accessibilityRole="button"
+                  onPress={() => onSelectStop(stop)}
+                  style={styles.matchItem}
+                >
+                  <AppText style={styles.matchItemText}>{stop.name}</AppText>
+                  <AppText style={styles.matchItemCode}>{stop.code}</AppText>
+                </Pressable>
+              ))}
+            </>
+          ) : null}
+          {state.places.length > 0 ? (
+            <>
+              <AppText style={styles.stopSuggestionSectionTitle}>Places and addresses</AppText>
+              {state.places.map((place) => (
+                <Pressable
+                  key={`place-${place.place_id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Choose ${place.description}`}
+                  onPress={() => onSelectPlace(place, state.sessionToken)}
+                  style={styles.matchItem}
+                >
+                  <View style={styles.placeSuggestionCopy}>
+                    <AppText style={styles.matchItemText}>{place.name}</AppText>
+                    <AppText numberOfLines={2} style={styles.matchItemCode}>
+                      {place.description}
+                    </AppText>
+                  </View>
+                </Pressable>
+              ))}
+              <AppText style={styles.googlePlacesAttribution}>Powered by Google</AppText>
+            </>
+          ) : null}
+        </ScrollView>
+      ) : (
+        <AppText style={styles.stopSuggestionMessage}>
+          {state.error || 'No stops or locations found. Try a different search.'}
+        </AppText>
+      )}
+      {!state.loading && hasSuggestions && state.error ? (
+        <AppText style={styles.stopSuggestionError}>{state.error}</AppText>
+      ) : null}
+    </View>
+  );
 }
 
 export default function CompanyPortalScreen() {
@@ -176,18 +359,37 @@ export default function CompanyPortalScreen() {
 
   // 5. Add Route Modal
   const [routeModalVisible, setRouteModalVisible] = useState(false);
+  const routeCodeInputRef = useRef<ComponentRef<typeof AppTextInput>>(null);
   const [routeCode, setRouteCode] = useState('');
   const [routeName, setRouteName] = useState('');
   const [distanceKm, setDistanceKm] = useState('15');
   const [estMinutes, setEstMinutes] = useState('45');
   const [addingRoute, setAddingRoute] = useState(false);
+  const [shareRouteWithPassengers, setShareRouteWithPassengers] = useState(false);
+  const [sharingRouteId, setSharingRouteId] = useState<number | null>(null);
   const [originStopQuery, setOriginStopQuery] = useState('');
   const [destinationStopQuery, setDestinationStopQuery] = useState('');
   const [originStop, setOriginStop] = useState<PublicStop | null>(null);
   const [destinationStop, setDestinationStop] = useState<PublicStop | null>(null);
+  const [routeStopSelectionTarget, setRouteStopSelectionTarget] = useState<'origin' | 'destination'>('origin');
   const [originStopMatches, setOriginStopMatches] = useState<PublicStop[]>([]);
   const [destinationStopMatches, setDestinationStopMatches] = useState<PublicStop[]>([]);
   const [stopSearchBusy, setStopSearchBusy] = useState(false);
+  const [mapStopDraft, setMapStopDraft] = useState<{
+    target: 'origin' | 'destination';
+    name: string;
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [savingMapStop, setSavingMapStop] = useState(false);
+  const originStopSuggestions = useStopSuggestions(originStopQuery, originStop);
+  const destinationStopSuggestions = useStopSuggestions(destinationStopQuery, destinationStop);
+
+  useEffect(() => {
+    if (!routeModalVisible) return;
+    const focusTimer = setTimeout(() => routeCodeInputRef.current?.focus(), 300);
+    return () => clearTimeout(focusTimer);
+  }, [routeModalVisible]);
 
   // 6. Add Fare Rule Modal
   const [fareModalVisible, setFareModalVisible] = useState(false);
@@ -600,9 +802,14 @@ export default function CompanyPortalScreen() {
       Alert.alert('Stop Search', 'Enter at least 2 characters to search stops.');
       return;
     }
+    Keyboard.dismiss();
+    setRouteStopSelectionTarget(field);
+    setMapStopDraft(null);
+    if (field === 'origin') setOriginStopMatches([]);
+    else setDestinationStopMatches([]);
     setStopSearchBusy(true);
     try {
-      const res = await searchStops(term);
+      const res = await searchStops(term, 8);
       if (res.ok && res.data) {
         if (field === 'origin') setOriginStopMatches(res.data.stops);
         else setDestinationStopMatches(res.data.stops);
@@ -613,6 +820,50 @@ export default function CompanyPortalScreen() {
       Alert.alert('Error', 'Failed to search stops.');
     } finally {
       setStopSearchBusy(false);
+    }
+  };
+
+  const handleCreateMapStop = async () => {
+    const draft = mapStopDraft;
+    if (!draft || !draft.name.trim()) {
+      Alert.alert('Stop Name Required', 'Enter a name for the stop you placed on the map.');
+      return;
+    }
+
+    setSavingMapStop(true);
+    try {
+      const result = await storeCompanyStop({
+        name: draft.name.trim(),
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+      });
+      if (!result.ok || !result.data) {
+        Alert.alert('Stop Creation Failed', result.message || 'Could not save this map location.');
+        return;
+      }
+
+      const stop = result.data.stop;
+      if (draft.target === 'origin') {
+        setOriginStop(stop);
+        setOriginStopQuery(stop.name);
+        setOriginStopMatches([]);
+      } else {
+        setDestinationStop(stop);
+        setDestinationStopQuery(stop.name);
+        setDestinationStopMatches([]);
+      }
+      setMapStopDraft(null);
+      Alert.alert(
+        'Stop Created',
+        `${stop.name} saved at ${stop.latitude.toFixed(5)}, ${stop.longitude.toFixed(5)}.`,
+      );
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Connection failure while saving the map stop.',
+      );
+    } finally {
+      setSavingMapStop(false);
     }
   };
 
@@ -640,10 +891,13 @@ export default function CompanyPortalScreen() {
         destination_stop_id: destinationStop.id,
         distance_km: parseFloat(distanceKm) || 10,
         estimated_minutes: parseInt(estMinutes, 10) || 30,
+        is_shared: shareRouteWithPassengers,
       });
       if (res.ok) {
         setRouteCode('');
         setRouteName('');
+        setShareRouteWithPassengers(false);
+        setMapStopDraft(null);
         setOriginStop(null);
         setDestinationStop(null);
         setOriginStopQuery('');
@@ -659,6 +913,42 @@ export default function CompanyPortalScreen() {
     } finally {
       setAddingRoute(false);
     }
+  };
+
+  const saveRouteSharing = async (route: CompanyRoute, isShared: boolean) => {
+    setSharingRouteId(route.id);
+    try {
+      const result = await updateCompanyRoute(route.id, { is_shared: isShared });
+      if (!result.ok) {
+        Alert.alert('Route Update Failed', result.message || 'Could not update passenger visibility.');
+        return;
+      }
+      await loadData(true);
+    } catch {
+      Alert.alert('Error', 'Connection failure while updating route visibility.');
+    } finally {
+      setSharingRouteId(null);
+    }
+  };
+
+  const confirmRouteSharingChange = (route: CompanyRoute) => {
+    const isShared = !route.is_shared;
+    Alert.alert(
+      isShared ? 'Publish Route?' : 'Hide Route?',
+      isShared
+        ? 'Passengers will be able to see this route and its active trips on the live map.'
+        : 'Passengers will no longer see this route or its active trips on the live map.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: isShared ? 'Publish' : 'Hide',
+          style: isShared ? 'default' : 'destructive',
+          onPress: () => {
+            void saveRouteSharing(route, isShared);
+          },
+        },
+      ],
+    );
   };
 
   // Add Fare Rule
@@ -1613,6 +1903,25 @@ export default function CompanyPortalScreen() {
                           </AppText>
                         </View>
                       </View>
+                      <View style={styles.routeVisibilityRow}>
+                        <AppText style={styles.routeVisibilityStatus}>
+                          {rt.is_shared ? 'Visible to passengers' : 'Private route'}
+                        </AppText>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={sharingRouteId === rt.id}
+                          onPress={() => confirmRouteSharingChange(rt)}
+                          style={styles.routeVisibilityButton}
+                        >
+                          <AppText style={styles.routeVisibilityButtonText}>
+                            {sharingRouteId === rt.id
+                              ? 'Saving...'
+                              : rt.is_shared
+                                ? 'Hide'
+                                : 'Publish'}
+                          </AppText>
+                        </Pressable>
+                      </View>
                     </View>
                   ))
                 )}
@@ -2534,12 +2843,16 @@ export default function CompanyPortalScreen() {
             >
               <AppText style={styles.fieldLabel}>Route Code (e.g. RT-01)</AppText>
               <AppTextInput
+                ref={routeCodeInputRef}
                 value={routeCode}
                 onChangeText={setRouteCode}
                 placeholder="RT-01"
                 placeholderTextColor={Brand.textMuted}
                 style={styles.textInput}
+                accessibilityLabel="Route code"
+                editable={!addingRoute}
                 autoCapitalize="characters"
+                autoCorrect={false}
               />
 
               <AppText style={styles.fieldLabel}>Route Title / Name</AppText>
@@ -2551,12 +2864,38 @@ export default function CompanyPortalScreen() {
                 style={styles.textInput}
               />
 
+              <AppText style={styles.routeStopsTitle}>Route stops</AppText>
+              <AppText style={styles.routeStopsHint}>
+                Search origin and destination, then tap Find to show both on the map.
+              </AppText>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: shareRouteWithPassengers }}
+                onPress={() => setShareRouteWithPassengers((current) => !current)}
+                style={styles.routeSharingOption}
+              >
+                <View style={[styles.routeSharingCheckbox, shareRouteWithPassengers && styles.routeSharingCheckboxActive]}>
+                  {shareRouteWithPassengers ? <AppText style={styles.routeSharingCheckmark}>✓</AppText> : null}
+                </View>
+                <View style={styles.routeSharingCopy}>
+                  <AppText style={styles.routeSharingTitle}>Share with passengers</AppText>
+                  <AppText style={styles.routeSharingHint}>
+                    Show this route and its active trips on the passenger live map. Routes are private by default.
+                  </AppText>
+                </View>
+              </Pressable>
+
               {/* Origin Stop Search */}
               <AppText style={styles.fieldLabel}>Origin Stop</AppText>
               <View style={styles.searchRow}>
                 <AppTextInput
                   value={originStopQuery}
-                  onChangeText={setOriginStopQuery}
+                  onChangeText={(value) => {
+                    setOriginStopQuery(value);
+                    setOriginStop(null);
+                    setOriginStopMatches([]);
+                    setMapStopDraft(null);
+                  }}
                   placeholder="Search origin stop..."
                   placeholderTextColor={Brand.textMuted}
                   style={[styles.textInput, { flex: 1 }]}
@@ -2569,30 +2908,33 @@ export default function CompanyPortalScreen() {
                   <AppText style={styles.searchBtnText}>{stopSearchBusy ? 'Searching...' : 'Find'}</AppText>
                 </Pressable>
               </View>
+              <StopSuggestions
+                query={originStopQuery}
+                selectedStop={originStop}
+                state={originStopSuggestions}
+                onSelect={(stop) => {
+                  setOriginStop(stop);
+                  setOriginStopQuery(stop.name);
+                  setOriginStopMatches([]);
+                  setMapStopDraft(null);
+                }}
+              />
               {originStop && (
                 <View style={styles.selectedStopPill}>
                   <AppText style={styles.selectedStopText}>Selected: {originStop.name}</AppText>
                 </View>
               )}
-              {originStopMatches.map((s) => (
-                <Pressable
-                  key={s.id}
-                  onPress={() => {
-                    setOriginStop(s);
-                    setOriginStopMatches([]);
-                  }}
-                  style={styles.matchItem}
-                >
-                  <AppText style={styles.matchItemText}>📍 {s.name}</AppText>
-                </Pressable>
-              ))}
-
               {/* Destination Stop Search */}
               <AppText style={styles.fieldLabel}>Destination Stop</AppText>
               <View style={styles.searchRow}>
                 <AppTextInput
                   value={destinationStopQuery}
-                  onChangeText={setDestinationStopQuery}
+                  onChangeText={(value) => {
+                    setDestinationStopQuery(value);
+                    setDestinationStop(null);
+                    setDestinationStopMatches([]);
+                    setMapStopDraft(null);
+                  }}
                   placeholder="Search destination stop..."
                   placeholderTextColor={Brand.textMuted}
                   style={[styles.textInput, { flex: 1 }]}
@@ -2605,23 +2947,143 @@ export default function CompanyPortalScreen() {
                   <AppText style={styles.searchBtnText}>{stopSearchBusy ? 'Searching...' : 'Find'}</AppText>
                 </Pressable>
               </View>
+              <StopSuggestions
+                query={destinationStopQuery}
+                selectedStop={destinationStop}
+                state={destinationStopSuggestions}
+                onSelect={(stop) => {
+                  setDestinationStop(stop);
+                  setDestinationStopQuery(stop.name);
+                  setDestinationStopMatches([]);
+                  setMapStopDraft(null);
+                }}
+              />
               {destinationStop && (
                 <View style={styles.selectedStopPill}>
                   <AppText style={styles.selectedStopText}>Selected: {destinationStop.name}</AppText>
                 </View>
               )}
-              {destinationStopMatches.map((s) => (
-                <Pressable
-                  key={s.id}
-                  onPress={() => {
-                    setDestinationStop(s);
-                    setDestinationStopMatches([]);
-                  }}
-                  style={styles.matchItem}
+              <RouteStopMap
+                origin={originStop}
+                destination={destinationStop}
+                originOptions={originStopMatches}
+                destinationOptions={destinationStopMatches}
+                pendingCoordinate={
+                  mapStopDraft
+                    ? { latitude: mapStopDraft.latitude, longitude: mapStopDraft.longitude }
+                    : null
+                }
+                selectionTarget={routeStopSelectionTarget}
+                onSelectionTargetChange={(target) => {
+                  setRouteStopSelectionTarget(target);
+                  if (mapStopDraft?.target !== target) setMapStopDraft(null);
+                }}
+                onPickCoordinate={(coordinate) => {
+                  const name =
+                    routeStopSelectionTarget === 'origin' ? originStopQuery : destinationStopQuery;
+                  setMapStopDraft({
+                    target: routeStopSelectionTarget,
+                    name: name.trim(),
+                    latitude: coordinate.latitude,
+                    longitude: coordinate.longitude,
+                  });
+                }}
+                onSelectOrigin={(stop) => {
+                  setOriginStop(stop);
+                  setOriginStopQuery(stop.name);
+                  setOriginStopMatches([]);
+                  setMapStopDraft(null);
+                }}
+                onSelectDestination={(stop) => {
+                  setDestinationStop(stop);
+                  setDestinationStopQuery(stop.name);
+                  setDestinationStopMatches([]);
+                  setMapStopDraft(null);
+                }}
+              />
+              {mapStopDraft ? (
+                <View style={styles.mapStopDraftCard}>
+                  <AppText style={styles.mapStopDraftTitle}>
+                    New {mapStopDraft.target} stop location
+                  </AppText>
+                  <AppText style={styles.mapStopDraftCoordinates}>
+                    {mapStopDraft.latitude.toFixed(6)}, {mapStopDraft.longitude.toFixed(6)}
+                  </AppText>
+                  <AppTextInput
+                    value={mapStopDraft.name}
+                    onChangeText={(name) =>
+                      setMapStopDraft((current) => (current ? { ...current, name } : current))
+                    }
+                    placeholder="Name this stop"
+                    placeholderTextColor={Brand.textMuted}
+                    style={styles.textInput}
+                    accessibilityLabel={`New ${mapStopDraft.target} stop name`}
+                  />
+                  <Pressable
+                    disabled={savingMapStop}
+                    onPress={() => void handleCreateMapStop()}
+                    style={styles.submitModalBtn}
+                  >
+                    {savingMapStop ? (
+                      <ActivityIndicator color={Brand.text} />
+                    ) : (
+                      <AppText style={styles.submitModalBtnText}>
+                        Save {mapStopDraft.target} stop
+                      </AppText>
+                    )}
+                  </Pressable>
+                </View>
+              ) : null}
+              {originStopMatches.length > 0 ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                  style={styles.stopMatchesList}
+                  contentContainerStyle={styles.stopMatchesContent}
                 >
-                  <AppText style={styles.matchItemText}>📍 {s.name}</AppText>
-                </Pressable>
-              ))}
+                  {originStopMatches.map((s) => (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => {
+                        setOriginStop(s);
+                        setOriginStopQuery(s.name);
+                        setOriginStopMatches([]);
+                        setMapStopDraft(null);
+                      }}
+                      style={styles.matchItem}
+                    >
+                      <AppText style={styles.matchItemText}>{s.name}</AppText>
+                      <AppText style={styles.matchItemCode}>{s.code}</AppText>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : null}
+              {destinationStopMatches.length > 0 ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                  style={styles.stopMatchesList}
+                  contentContainerStyle={styles.stopMatchesContent}
+                >
+                  {destinationStopMatches.map((s) => (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => {
+                        setDestinationStop(s);
+                        setDestinationStopQuery(s.name);
+                        setDestinationStopMatches([]);
+                        setMapStopDraft(null);
+                      }}
+                      style={styles.matchItem}
+                    >
+                      <AppText style={styles.matchItemText}>{s.name}</AppText>
+                      <AppText style={styles.matchItemCode}>{s.code}</AppText>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : null}
 
               <AppText style={styles.fieldLabel}>Distance (KM)</AppText>
               <AppTextInput
@@ -2644,7 +3106,7 @@ export default function CompanyPortalScreen() {
               />
 
               <Pressable
-                disabled={addingRoute}
+                disabled={addingRoute || savingMapStop}
                 onPress={handleAddRoute}
                 style={styles.submitModalBtn}
               >
@@ -3539,6 +4001,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
+  routeVisibilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: Brand.border,
+    marginTop: 12,
+    paddingTop: 10,
+  },
+  routeVisibilityStatus: {
+    color: Brand.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  routeVisibilityButton: {
+    backgroundColor: Brand.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    borderRadius: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  routeVisibilityButtonText: {
+    color: Brand.text,
+    fontSize: 11,
+    fontWeight: '700',
+  },
   reportSectionCard: {
     backgroundColor: Brand.surfacePrimary,
     borderRadius: 12,
@@ -3835,6 +4324,83 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 4,
   },
+  routeStopsTitle: {
+    color: Brand.text,
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 16,
+  },
+  routeStopsHint: {
+    color: Brand.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  routeSharingOption: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Brand.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    borderRadius: 8,
+    marginTop: 12,
+    padding: 10,
+  },
+  routeSharingCheckbox: {
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Brand.textMuted,
+    borderRadius: 5,
+    marginTop: 1,
+  },
+  routeSharingCheckboxActive: {
+    backgroundColor: Brand.accent,
+    borderColor: Brand.accent,
+  },
+  routeSharingCheckmark: {
+    color: Brand.text,
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 17,
+  },
+  routeSharingCopy: {
+    flex: 1,
+  },
+  routeSharingTitle: {
+    color: Brand.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  routeSharingHint: {
+    color: Brand.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  mapStopDraftCard: {
+    backgroundColor: Brand.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    borderRadius: 10,
+    marginTop: 10,
+    padding: 10,
+  },
+  mapStopDraftTitle: {
+    color: Brand.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  mapStopDraftCoordinates: {
+    color: Brand.textSecondary,
+    fontSize: 11,
+    marginTop: 3,
+    marginBottom: 5,
+    fontVariant: ['tabular-nums'],
+  },
   textInput: {
     backgroundColor: Brand.surfaceElevated,
     borderWidth: 1,
@@ -4130,17 +4696,65 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  matchItem: {
+  stopSuggestions: {
     backgroundColor: Brand.surfaceElevated,
-    padding: 10,
-    borderRadius: 6,
-    marginVertical: 2,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 6,
+  },
+  stopSuggestionHeading: {
+    color: Brand.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  stopSuggestionMessageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+  },
+  stopSuggestionMessage: {
+    color: Brand.textMuted,
+    fontSize: 11,
+  },
+  stopSuggestionError: {
+    color: SemanticColors.error,
+    fontSize: 11,
+    paddingVertical: 6,
+  },
+  stopMatchesList: {
+    maxHeight: 144,
+    marginTop: 4,
+  },
+  stopMatchesContent: {
+    gap: 5,
+    paddingBottom: 2,
+  },
+  matchItem: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: Brand.surfacePrimary,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: Brand.border,
   },
   matchItemText: {
-    color: Brand.textSecondary,
+    flex: 1,
+    color: Brand.text,
     fontSize: 12,
+    fontWeight: '600',
+  },
+  matchItemCode: {
+    color: Brand.textMuted,
+    fontSize: 10,
   },
   submitModalBtn: {
     backgroundColor: Brand.primary,

@@ -137,6 +137,7 @@ export default function LiveBusTrackingScreen() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const routeRequest = useRef(0);
   const selectedBusRef = useRef<PublicNearbyBus | null>(null);
+  const autoSelectedTripRef = useRef<number | null>(null);
   const activeRouteId = selectedBus ? selectedBus.route.id : selectedRouteId;
   const selectedBusId = selectedBus?.bus_id ?? null;
   const selectedBusTripId = selectedBus?.trip_id ?? null;
@@ -385,6 +386,23 @@ export default function LiveBusTrackingScreen() {
     setLiveBusError(null);
   }, []);
 
+  useEffect(() => {
+    if (selectedBus !== null || selectedRouteId !== null || search.trim() !== '' || selectedSearchStop !== null) {
+      return;
+    }
+
+    const activePublicBuses = buses.filter(
+      (bus) => bus.trip_id !== null && bus.route.id !== null,
+    );
+    if (activePublicBuses.length !== 1) return;
+
+    const [onlyBus] = activePublicBuses;
+    if (autoSelectedTripRef.current === onlyBus.trip_id) return;
+
+    autoSelectedTripRef.current = onlyBus.trip_id;
+    selectBus(onlyBus);
+  }, [buses, search, selectedBus, selectedRouteId, selectedSearchStop, selectBus]);
+
   const selectRoute = useCallback((route: RouteInfo) => {
     selectedBusRef.current = null;
     setSelectedBus(null);
@@ -434,7 +452,7 @@ export default function LiveBusTrackingScreen() {
   const visibleRoutes = useMemo(
     () =>
       routes.filter((route) =>
-        `${route.code} ${route.name} ${route.company_name ?? ''}`
+        `${route.code} ${route.name} ${route.origin_stop ?? ''} ${route.destination_stop ?? ''} ${route.company_name ?? ''}`
           .toLocaleLowerCase()
           .includes(query),
       ),
@@ -787,7 +805,9 @@ export default function LiveBusTrackingScreen() {
                             {route.code} · {route.name}
                           </AppText>
                           <AppText style={styles.secondary}>
-                            {route.company_name || 'Transport route'}
+                            {route.origin_stop && route.destination_stop
+                              ? `${route.origin_stop} to ${route.destination_stop}`
+                              : route.company_name || 'Transport route'}
                           </AppText>
                         </View>
                         <StatusBadge label="Route" tone="info" />

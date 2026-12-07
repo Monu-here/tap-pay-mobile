@@ -14,6 +14,20 @@ export type PublicStop = {
   distance_km?: number;
 };
 
+export type PlaceSuggestion = {
+  place_id: string;
+  name: string;
+  description: string;
+};
+
+export type PlaceLocation = {
+  place_id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+};
+
 export type PublicNearbyBus = {
   bus_id: number;
   bus_number: string;
@@ -69,9 +83,33 @@ export function getNearbyStops(latitude: number, longitude: number, radius = 200
   ).then((result) => normalizeCollection<PublicStop, 'stops'>(result, 'stops'));
 }
 
-export function searchStops(query: string): Promise<ApiResult<{ stops: PublicStop[] }>> {
-  return apiRequest<unknown>(`/stops/search?q=${encodeURIComponent(query)}`, { skipAuthError: true })
+export function searchStops(query: string, limit = 25): Promise<ApiResult<{ stops: PublicStop[] }>> {
+  return apiRequest<unknown>(
+    `/stops/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    { skipAuthError: true },
+  )
     .then((result) => normalizeCollection<PublicStop, 'stops'>(result, 'stops'));
+}
+
+export function searchPlaces(
+  query: string,
+  sessionToken: string,
+): Promise<ApiResult<{ suggestions: PlaceSuggestion[] }>> {
+  const params = new URLSearchParams({ input: query, session_token: sessionToken });
+  return apiRequest<unknown>(`/locations/search?${params.toString()}`, { skipAuthError: true }).then(
+    (result) => normalizeCollection<PlaceSuggestion, 'suggestions'>(result, 'suggestions'),
+  );
+}
+
+export function getPlaceDetails(
+  placeId: string,
+  sessionToken: string,
+): Promise<ApiResult<{ location: PlaceLocation }>> {
+  const params = new URLSearchParams({ session_token: sessionToken });
+  return apiRequest<{ location: PlaceLocation }>(
+    `/locations/${encodeURIComponent(placeId)}?${params.toString()}`,
+    { skipAuthError: true },
+  );
 }
 
 function mapPublicNearbyBus(bus: Record<string, unknown>): PublicNearbyBus {

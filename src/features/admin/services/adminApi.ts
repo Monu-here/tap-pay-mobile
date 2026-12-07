@@ -807,7 +807,16 @@ export type CompanyRoute = {
   destination_stop_id: number;
   distance_km: number;
   estimated_minutes: number;
+  is_shared: boolean;
   stops_count?: number;
+};
+
+export type CompanyStop = {
+  id: number;
+  name: string;
+  code: string;
+  latitude: number;
+  longitude: number;
 };
 
 export type CompanySettlement = {
@@ -938,6 +947,14 @@ export function getCompanyRoutes(): Promise<ApiResult<{ routes: CompanyRoute[] }
   );
 }
 
+export function storeCompanyStop(data: {
+  name: string;
+  latitude: number;
+  longitude: number;
+}): Promise<ApiResult<{ stop: CompanyStop }>> {
+  return apiRequest('/admin/company/stops', { method: 'POST', body: data });
+}
+
 export function storeCompanyRoute(data: {
   code: string;
   name: string;
@@ -945,8 +962,16 @@ export function storeCompanyRoute(data: {
   destination_stop_id: number;
   distance_km: number;
   estimated_minutes: number;
+  is_shared?: boolean;
 }): Promise<ApiResult<{ route: CompanyRoute }>> {
   return apiRequest('/admin/company/routes', { method: 'POST', body: data });
+}
+
+export function updateCompanyRoute(
+  routeId: number,
+  data: { is_shared: boolean },
+): Promise<ApiResult<{ route: CompanyRoute }>> {
+  return apiRequest(`/admin/company/routes/${routeId}`, { method: 'PATCH', body: data });
 }
 
 export function getCompanyTrips(query: PlatformListQuery = {}): Promise<ApiResult<{ trips: CompanyTrip[] }>> {
