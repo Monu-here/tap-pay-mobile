@@ -65,10 +65,18 @@ export function RouteStopMap(props: RouteStopMapProps) {
     [props.destination, props.destinationOptions, props.origin, props.originOptions],
   );
   const points = useMemo(
-    () => stops.map(stopCoordinate).filter((point): point is LatLng => point !== null),
-    [stops],
+    () => [
+      ...stops.map(stopCoordinate).filter((point): point is LatLng => point !== null),
+      ...(props.pendingCoordinate ? [props.pendingCoordinate] : []),
+    ],
+    [props.pendingCoordinate, stops],
   );
-  const regionKey = stops.map((stop) => `${stop.id}:${stop.latitude}:${stop.longitude}`).join('|');
+  const regionKey = [
+    ...stops.map((stop) => `${stop.id}:${stop.latitude}:${stop.longitude}`),
+    ...(props.pendingCoordinate
+      ? [`pending:${props.pendingCoordinate.latitude}:${props.pendingCoordinate.longitude}`]
+      : []),
+  ].join('|');
   const region = useMemo(
     () =>
       locationRegion && locationRegionKey === regionKey
@@ -158,7 +166,7 @@ export function RouteStopMap(props: RouteStopMapProps) {
       />
       <View style={styles.mapToolbar}>
         <AppText style={[styles.mapHint, { color: theme.tokens.textSecondary }]}>
-          Search existing stops or tap the map to add a new stop.
+          Search any place or stop, then select a result to pin it here.
         </AppText>
         <Pressable
           accessibilityRole="button"

@@ -116,7 +116,11 @@ function createPlacesSessionToken(): string {
   return `eyatra-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }
 
-function useStopSuggestions(query: string, selectedStop: PublicStop | null): StopSuggestionState {
+function useStopSuggestions(
+  query: string,
+  selectedStop: PublicStop | null,
+  locationSelected: boolean,
+): StopSuggestionState {
   const [state, setState] = useState<StopSuggestionData>({
     query: '',
     stops: [],
@@ -124,17 +128,17 @@ function useStopSuggestions(query: string, selectedStop: PublicStop | null): Sto
     loading: false,
     error: null,
   });
-  const sessionToken = useRef(createPlacesSessionToken());
+  const [sessionToken, setSessionToken] = useState(createPlacesSessionToken);
   const resetSession = useCallback(() => {
-    sessionToken.current = createPlacesSessionToken();
+    setSessionToken(createPlacesSessionToken());
   }, []);
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2 || selectedStop?.name === term) return;
+    if (term.length < 2 || selectedStop?.name === term || locationSelected) return;
 
     let active = true;
-    const requestSessionToken = sessionToken.current;
+    const requestSessionToken = sessionToken;
     const timer = setTimeout(() => {
       setState({ query: term, stops: [], places: [], loading: true, error: null });
       void Promise.allSettled([
@@ -172,15 +176,16 @@ function useStopSuggestions(query: string, selectedStop: PublicStop | null): Sto
       active = false;
       clearTimeout(timer);
     };
-  }, [query, selectedStop]);
+  }, [locationSelected, query, selectedStop, sessionToken]);
 
-  return { ...state, sessionToken: sessionToken.current, resetSession };
+  return { ...state, sessionToken, resetSession };
 }
 
 type StopSuggestionsProps = {
   query: string;
   selectedStop: PublicStop | null;
   selectedLocation: boolean;
+  resolvingPlaceId: string | null;
   state: StopSuggestionState;
   onSelectStop: (stop: PublicStop) => void;
   onSelectPlace: (place: PlaceSuggestion, sessionToken: string) => void;
@@ -190,6 +195,7 @@ function StopSuggestions({
   query,
   selectedStop,
   selectedLocation,
+  resolvingPlaceId,
   state,
   onSelectStop,
   onSelectPlace,
@@ -210,55 +216,64 @@ function StopSuggestions({
       {state.loading ? (
         <View style={styles.stopSuggestionMessageRow}>
           <ActivityIndicator size="small" color={Brand.primary} />
-          <AppText style={styles.stopSuggestionMessage}>Finding matching stops...</AppText>
+          <AppText style={styles.stopSuggestionMessage}>Finding stops and locations...</AppText>
         </View>
       ) : hasSuggestions ? (
-        <ScrollView
-          nestedScrollEnabled
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator
-          style={styles.stopMatchesList}
-          contentContainerStyle={styles.stopMatchesContent}
-        >
-          {state.stops.length > 0 ? (
-            <>
-              <AppText style={styles.stopSuggestionSectionTitle}>Transit stops</AppText>
-              {state.stops.map((stop) => (
-                <Pressable
-                  key={`stop-${stop.id}`}
-                  accessibilityRole="button"
-                  onPress={() => onSelectStop(stop)}
-                  style={styles.matchItem}
-                >
-                  <AppText style={styles.matchItemText}>{stop.name}</AppText>
-                  <AppText style={styles.matchItemCode}>{stop.code}</AppText>
-                </Pressable>
-              ))}
-            </>
-          ) : null}
+        <>
+          <ScrollView
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
+            style={styles.stopMatchesList}
+            contentContainerStyle={styles.stopMatchesContent}
+          >
+            {state.stops.length > 0 ? (
+              <>
+                <AppText style={styles.stopSuggestionSectionTitle}>Transit stops</AppText>
+                {state.stops.map((stop) => (
+                  <Pressable
+                    key={`stop-${stop.id}`}
+                    accessibilityRole="button"
+                    onPress={() => onSelectStop(stop)}
+                    style={styles.matchItem}
+                  >
+                    <AppText style={styles.matchItemText}>{stop.name}</AppText>
+                    <AppText style={styles.matchItemCode}>{stop.code}</AppText>
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+            {state.places.length > 0 ? (
+              <>
+                <AppText style={styles.stopSuggestionSectionTitle}>Places and addresses</AppText>
+                {state.places.map((place) => (
+                  <Pressable
+                    key={`place-${place.place_id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Choose ${place.description}`}
+                    disabled={resolvingPlaceId !== null}
+                    onPress={() => onSelectPlace(place, state.sessionToken)}
+                    style={styles.matchItem}
+                  >
+                    {resolvingPlaceId === place.place_id ? (
+                      <ActivityIndicator size="small" color={Brand.primary} />
+                    ) : (
+                      <View style={styles.placeSuggestionCopy}>
+                        <AppText style={styles.matchItemText}>{place.name}</AppText>
+                        <AppText numberOfLines={2} style={styles.matchItemCode}>
+                          {place.description}
+                        </AppText>
+                      </View>
+                    )}
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+          </ScrollView>
           {state.places.length > 0 ? (
-            <>
-              <AppText style={styles.stopSuggestionSectionTitle}>Places and addresses</AppText>
-              {state.places.map((place) => (
-                <Pressable
-                  key={`place-${place.place_id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Choose ${place.description}`}
-                  onPress={() => onSelectPlace(place, state.sessionToken)}
-                  style={styles.matchItem}
-                >
-                  <View style={styles.placeSuggestionCopy}>
-                    <AppText style={styles.matchItemText}>{place.name}</AppText>
-                    <AppText numberOfLines={2} style={styles.matchItemCode}>
-                      {place.description}
-                    </AppText>
-                  </View>
-                </Pressable>
-              ))}
-              <AppText style={styles.googlePlacesAttribution}>Powered by Google</AppText>
-            </>
+            <AppText style={styles.googlePlacesAttribution}>Powered by Google</AppText>
           ) : null}
-        </ScrollView>
+        </>
       ) : (
         <AppText style={styles.stopSuggestionMessage}>
           {state.error || 'No stops or locations found. Try a different search.'}
@@ -382,8 +397,17 @@ export default function CompanyPortalScreen() {
     longitude: number;
   } | null>(null);
   const [savingMapStop, setSavingMapStop] = useState(false);
-  const originStopSuggestions = useStopSuggestions(originStopQuery, originStop);
-  const destinationStopSuggestions = useStopSuggestions(destinationStopQuery, destinationStop);
+  const [resolvingPlaceId, setResolvingPlaceId] = useState<string | null>(null);
+  const originStopSuggestions = useStopSuggestions(
+    originStopQuery,
+    originStop,
+    mapStopDraft?.target === 'origin',
+  );
+  const destinationStopSuggestions = useStopSuggestions(
+    destinationStopQuery,
+    destinationStop,
+    mapStopDraft?.target === 'destination',
+  );
 
   useEffect(() => {
     if (!routeModalVisible) return;
@@ -820,6 +844,50 @@ export default function CompanyPortalScreen() {
       Alert.alert('Error', 'Failed to search stops.');
     } finally {
       setStopSearchBusy(false);
+    }
+  };
+
+  const handleSelectPlace = async (
+    place: PlaceSuggestion,
+    sessionToken: string,
+    field: 'origin' | 'destination',
+  ) => {
+    Keyboard.dismiss();
+    setResolvingPlaceId(place.place_id);
+    try {
+      const result = await getPlaceDetails(place.place_id, sessionToken);
+      if (!result.ok || !result.data) {
+        Alert.alert('Location Unavailable', result.message || 'Could not load this location.');
+        return;
+      }
+
+      const location = result.data.location;
+      setRouteStopSelectionTarget(field);
+      setMapStopDraft({
+        target: field,
+        name: location.name,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+
+      if (field === 'origin') {
+        setOriginStop(null);
+        setOriginStopQuery(location.name);
+        setOriginStopMatches([]);
+        originStopSuggestions.resetSession();
+      } else {
+        setDestinationStop(null);
+        setDestinationStopQuery(location.name);
+        setDestinationStopMatches([]);
+        destinationStopSuggestions.resetSession();
+      }
+    } catch (error) {
+      Alert.alert(
+        'Location Unavailable',
+        error instanceof Error ? error.message : 'Could not load this location.',
+      );
+    } finally {
+      setResolvingPlaceId(null);
     }
   };
 
@@ -2896,7 +2964,7 @@ export default function CompanyPortalScreen() {
                     setOriginStopMatches([]);
                     setMapStopDraft(null);
                   }}
-                  placeholder="Search origin stop..."
+                  placeholder="Search any place or stop..."
                   placeholderTextColor={Brand.textMuted}
                   style={[styles.textInput, { flex: 1 }]}
                 />
@@ -2911,13 +2979,18 @@ export default function CompanyPortalScreen() {
               <StopSuggestions
                 query={originStopQuery}
                 selectedStop={originStop}
+                selectedLocation={mapStopDraft?.target === 'origin'}
+                resolvingPlaceId={resolvingPlaceId}
                 state={originStopSuggestions}
-                onSelect={(stop) => {
+                onSelectStop={(stop) => {
                   setOriginStop(stop);
                   setOriginStopQuery(stop.name);
                   setOriginStopMatches([]);
                   setMapStopDraft(null);
                 }}
+                onSelectPlace={(place, sessionToken) =>
+                  void handleSelectPlace(place, sessionToken, 'origin')
+                }
               />
               {originStop && (
                 <View style={styles.selectedStopPill}>
@@ -2935,7 +3008,7 @@ export default function CompanyPortalScreen() {
                     setDestinationStopMatches([]);
                     setMapStopDraft(null);
                   }}
-                  placeholder="Search destination stop..."
+                  placeholder="Search any place or stop..."
                   placeholderTextColor={Brand.textMuted}
                   style={[styles.textInput, { flex: 1 }]}
                 />
@@ -2950,13 +3023,18 @@ export default function CompanyPortalScreen() {
               <StopSuggestions
                 query={destinationStopQuery}
                 selectedStop={destinationStop}
+                selectedLocation={mapStopDraft?.target === 'destination'}
+                resolvingPlaceId={resolvingPlaceId}
                 state={destinationStopSuggestions}
-                onSelect={(stop) => {
+                onSelectStop={(stop) => {
                   setDestinationStop(stop);
                   setDestinationStopQuery(stop.name);
                   setDestinationStopMatches([]);
                   setMapStopDraft(null);
                 }}
+                onSelectPlace={(place, sessionToken) =>
+                  void handleSelectPlace(place, sessionToken, 'destination')
+                }
               />
               {destinationStop && (
                 <View style={styles.selectedStopPill}>
@@ -4710,6 +4788,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 4,
   },
+  stopSuggestionSectionTitle: {
+    color: Brand.primary,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 4,
+  },
   stopSuggestionMessageRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4724,6 +4808,16 @@ const styles = StyleSheet.create({
     color: SemanticColors.error,
     fontSize: 11,
     paddingVertical: 6,
+  },
+  placeSuggestionCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  googlePlacesAttribution: {
+    color: Brand.textMuted,
+    fontSize: 9,
+    marginTop: 4,
+    textAlign: 'right',
   },
   stopMatchesList: {
     maxHeight: 144,
