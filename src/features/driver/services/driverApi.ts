@@ -111,8 +111,12 @@ export function startTrip(tripId: number): Promise<ApiResult<{ trip: DriverTripI
     .then((result) => wrapResource<DriverTripInfo, 'trip'>(result, 'trip'));
 }
 
-export function updateTripProgress(tripId: number, data: { stop_sequence?: number }): Promise<ApiResult<{ trip: DriverTripInfo }>> {
-  return apiRequest(`/driver/trips/${tripId}/progress`, { method: 'POST', body: data });
+export function updateTripProgress(
+  tripId: number,
+  data: { stop_sequence?: number },
+): Promise<ApiResult<{ trip: DriverTripInfo }>> {
+  return apiRequest<unknown>(`/driver/trips/${tripId}/progress`, { method: 'POST', body: data })
+    .then((result) => wrapResource<DriverTripInfo, 'trip'>(result, 'trip'));
 }
 
 export function endTrip(tripId: number): Promise<ApiResult<{ trip: DriverTripInfo }>> {

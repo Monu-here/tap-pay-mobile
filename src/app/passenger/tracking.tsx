@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Linking,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,7 +20,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { Radius, Spacing } from '@/constants/theme';
 import { FontFamilies } from '@/constants/typography';
-import { TrackingMap } from '@/features/passenger/components/TrackingMap';
+import { TrackingMap, type TrackingRouteStop } from '@/features/passenger/components/TrackingMap';
 import {
   getRouteStops,
   getRoutes,
@@ -27,6 +28,7 @@ import {
   type StopInfo,
 } from '@/features/passenger/services/passengerApi';
 import {
+  getLiveBus,
   getNearbyBuses,
   getNearbyStops,
   searchStops,
@@ -39,6 +41,72 @@ type Coordinates = { latitude: number; longitude: number };
 
 const STALE_AFTER_MS = 120_000;
 const REFRESH_INTERVAL_MS = 20_000;
+const SELECTED_BUS_REFRESH_INTERVAL_MS = 5_000;
+
+async function getCurrentDevicePosition(enableAndroidProvider = false) {
+  if (enableAndroidProvider && Platform.OS === 'android') {
+    try {
+      await Location.enableNetworkProviderAsync();
+    } catch {
+      throw new Error('Location was not enabled. Turn on Location/GPS in Android settings, then retry.');
+    }
+  }
+
+  if (!(await Location.hasServicesEnabledAsync())) {
+    throw new Error('Location services are off. Turn on Location/GPS, then retry.');
+  }
+
+  return Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.Balanced,
+  });
+}
+
+function getStopsForTrip(
+  stops: StopInfo[],
+  startStopId: number | null,
+  endStopId: number | null,
+): StopInfo[] {
+  const orderedStops = [...stops].sort((first, second) => first.sequence - second.sequence);
+  const startIndex = startStopId === null
+    ? -1
+    : orderedStops.findIndex((stop) => stop.id === startStopId);
+  const endIndex = endStopId === null
+    ? -1
+    : orderedStops.findIndex((stop) => stop.id === endStopId);
+
+  if (startIndex >= 0 && endIndex >= 0) {
+    return startIndex <= endIndex
+      ? orderedStops.slice(startIndex, endIndex + 1)
+      : orderedStops.slice(endIndex, startIndex + 1).reverse();
+  }
+  if (startIndex >= 0) return orderedStops.slice(startIndex);
+  if (endIndex >= 0) return orderedStops.slice(0, endIndex + 1);
+  return orderedStops;
+}
+
+function nearestRouteStopIndex(stops: StopInfo[], coordinates: Coordinates): number {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  let nearestIndex = -1;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  stops.forEach((stop, index) => {
+    if (stop.latitude === null || stop.longitude === null) return;
+    const latitudeDelta = toRadians(stop.latitude - coordinates.latitude);
+    const longitudeDelta = toRadians(stop.longitude - coordinates.longitude);
+    const a =
+      Math.sin(latitudeDelta / 2) ** 2 +
+      Math.cos(toRadians(coordinates.latitude)) *
+        Math.cos(toRadians(stop.latitude)) *
+        Math.sin(longitudeDelta / 2) ** 2;
+    const distance = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  });
+
+  return nearestIndex;
+}
 
 export default function LiveBusTrackingScreen() {
   const insets = useSafeAreaInsets();
@@ -47,21 +115,35 @@ export default function LiveBusTrackingScreen() {
 
   const [location, setLocation] = useState<Coordinates | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
+  const [permissionCanAskAgain, setPermissionCanAskAgain] = useState(true);
+  const [requestingLocation, setRequestingLocation] = useState(false);
   const [buses, setBuses] = useState<PublicNearbyBus[]>([]);
   const [stops, setStops] = useState<PublicStop[]>([]);
   const [searchedStops, setSearchedStops] = useState<PublicStop[]>([]);
   const [routes, setRoutes] = useState<RouteInfo[]>([]);
   const [routeStops, setRouteStops] = useState<StopInfo[]>([]);
+  const [routeStopsRouteId, setRouteStopsRouteId] = useState<number | null>(null);
   const [selectedBus, setSelectedBus] = useState<PublicNearbyBus | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
+  const [selectedSearchStop, setSelectedSearchStop] = useState<PublicStop | null>(null);
   const [search, setSearch] = useState('');
+  const [searchingStops, setSearchingStops] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const [liveBusError, setLiveBusError] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const routeRequest = useRef(0);
+  const selectedBusRef = useRef<PublicNearbyBus | null>(null);
+  const activeRouteId = selectedBus ? selectedBus.route.id : selectedRouteId;
+  const selectedBusId = selectedBus?.bus_id ?? null;
+  const selectedBusTripId = selectedBus?.trip_id ?? null;
+
+  useEffect(() => {
+    selectedBusRef.current = selectedBus;
+  }, [selectedBus]);
 
   const loadNearby = useCallback(async (coords: Coordinates) => {
     setRefreshing(true);
@@ -73,7 +155,8 @@ export default function LiveBusTrackingScreen() {
       ]);
 
       if (busResult.ok && busResult.data) {
-        setBuses(busResult.data.buses);
+        const latestBuses = busResult.data.buses;
+        setBuses(latestBuses);
         setLastUpdated(new Date());
       } else {
         setError(busResult.message || 'Live bus locations could not be retrieved.');
@@ -95,28 +178,26 @@ export default function LiveBusTrackingScreen() {
   }, []);
 
   const requestLocation = useCallback(async () => {
-    setLoading(true);
+    setRequestingLocation(true);
     setError(null);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (!permission.granted && permission.canAskAgain) {
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
       setPermissionGranted(permission.granted);
+      setPermissionCanAskAgain(permission.canAskAgain);
       if (!permission.granted) {
         setError(
-          'Location permission is required to find nearby live buses. You can still browse routes without sharing your location.',
+          permission.canAskAgain
+            ? 'Location permission is required to find nearby live buses. You can still browse routes without sharing your location.'
+            : 'Location access is blocked. Open app settings to allow it.',
         );
-        setLoading(false);
+        if (!permission.canAskAgain) await Linking.openSettings();
         return;
       }
 
-      if (!(await Location.hasServicesEnabledAsync())) {
-        setError('Location services are turned off. Enable GPS and retry to find nearby buses.');
-        setLoading(false);
-        return;
-      }
-
-      const current = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
+      const current = await getCurrentDevicePosition(true);
       const coords = {
         latitude: current.coords.latitude,
         longitude: current.coords.longitude,
@@ -127,7 +208,8 @@ export default function LiveBusTrackingScreen() {
       setError(
         locationError instanceof Error ? locationError.message : 'Unable to read your current location.',
       );
-      setLoading(false);
+    } finally {
+      setRequestingLocation(false);
     }
   }, [loadNearby]);
 
@@ -138,13 +220,12 @@ export default function LiveBusTrackingScreen() {
         const permission = await Location.getForegroundPermissionsAsync();
         if (!active) return;
         setPermissionGranted(permission.granted);
+        setPermissionCanAskAgain(permission.canAskAgain);
         if (!permission.granted) {
           setLoading(false);
           return;
         }
-        const current = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
+        const current = await getCurrentDevicePosition();
         if (!active) return;
         const coords = {
           latitude: current.coords.latitude,
@@ -181,7 +262,8 @@ export default function LiveBusTrackingScreen() {
 
   useEffect(() => {
     const queryValue = search.trim();
-    if (!queryValue) return;
+    if (queryValue.length < 2 || selectedSearchStop) return;
+
     let active = true;
     const timer = setTimeout(() => {
       void searchStops(queryValue)
@@ -202,13 +284,16 @@ export default function LiveBusTrackingScreen() {
                 : 'Stop search is currently unavailable.',
             );
           }
+        })
+        .finally(() => {
+          if (active) setSearchingStops(false);
         });
     }, 300);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, selectedSearchStop]);
 
   useEffect(() => {
     if (!location) return;
@@ -218,12 +303,57 @@ export default function LiveBusTrackingScreen() {
     return () => clearInterval(timer);
   }, [loadNearby, location]);
 
+  useEffect(() => {
+    if (selectedBusId === null || selectedBusTripId === null) return;
+
+    let active = true;
+    let requestInFlight = false;
+    const refreshSelectedBus = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const result = await getLiveBus(selectedBusId);
+        if (!active || selectedBusRef.current?.bus_id !== selectedBusId) return;
+        if (result.ok && result.data) {
+          setSelectedBus((current) =>
+            current?.bus_id === selectedBusId ? result.data : current,
+          );
+          setLastUpdated(new Date());
+          setLiveBusError(null);
+        } else {
+          setLiveBusError(result.message || 'The selected bus location is unavailable.');
+        }
+      } catch (refreshError) {
+        if (active && selectedBusRef.current?.bus_id === selectedBusId) {
+          setLiveBusError(
+            refreshError instanceof Error
+              ? refreshError.message
+              : 'The selected bus location is unavailable.',
+          );
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    void refreshSelectedBus();
+    const timer = setInterval(() => {
+      void refreshSelectedBus();
+    }, SELECTED_BUS_REFRESH_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedBusId, selectedBusTripId]);
+
   const loadSelectedRouteStops = useCallback(async (routeId: number, requestId: number) => {
     try {
       const result = await getRouteStops(routeId);
       if (routeRequest.current !== requestId) return;
       if (result.ok && result.data) {
         setRouteStops(result.data.stops);
+        setRouteStopsRouteId(routeId);
       } else {
         setRouteError(result.message || 'Route stops are unavailable.');
       }
@@ -238,55 +368,68 @@ export default function LiveBusTrackingScreen() {
     }
   }, []);
 
-  const selectBus = useCallback(
-    async (bus: PublicNearbyBus) => {
-      const requestId = ++routeRequest.current;
-      setSelectedBus(bus);
-      setSelectedRouteId(bus.route.id);
-      setRouteStops([]);
-      setRouteError(null);
-      if (!bus.route.id) return;
-      await loadSelectedRouteStops(bus.route.id, requestId);
-    },
-    [loadSelectedRouteStops],
-  );
+  useEffect(() => {
+    if (activeRouteId === null) return;
+    const requestId = ++routeRequest.current;
+    void loadSelectedRouteStops(activeRouteId, requestId);
+    return () => {
+      if (routeRequest.current === requestId) routeRequest.current += 1;
+    };
+  }, [activeRouteId, loadSelectedRouteStops]);
 
-  const selectRoute = useCallback(
-    async (route: RouteInfo) => {
-      const requestId = ++routeRequest.current;
-      setSelectedBus(null);
-      setSelectedRouteId(route.id);
-      setRouteStops([]);
-      setRouteError(null);
-      await loadSelectedRouteStops(route.id, requestId);
-    },
-    [loadSelectedRouteStops],
-  );
+  const selectBus = useCallback((bus: PublicNearbyBus) => {
+    selectedBusRef.current = bus;
+    setSelectedBus(bus);
+    setSelectedRouteId(bus.route.id);
+    setRouteError(null);
+    setLiveBusError(null);
+  }, []);
+
+  const selectRoute = useCallback((route: RouteInfo) => {
+    selectedBusRef.current = null;
+    setSelectedBus(null);
+    setSelectedRouteId(route.id);
+    setRouteError(null);
+    setLiveBusError(null);
+  }, []);
 
   const clearSelectedBus = () => {
     routeRequest.current += 1;
+    selectedBusRef.current = null;
     setSelectedBus(null);
     setSelectedRouteId(null);
     setRouteStops([]);
+    setRouteStopsRouteId(null);
     setRouteError(null);
+    setLiveBusError(null);
   };
 
   const query = search.trim().toLocaleLowerCase();
-  const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
+  const selectedLiveBus = selectedBus;
+  const selectedRoute = routes.find((route) => route.id === activeRouteId) ?? null;
   const visibleBuses = useMemo(
-    () =>
-      buses.filter(
+    () => {
+      const trackedBuses = selectedLiveBus
+        ? [
+            ...buses.filter((bus) => bus.bus_id !== selectedLiveBus.bus_id),
+            selectedLiveBus,
+          ]
+        : buses;
+      return trackedBuses.filter(
         (bus) =>
-          (!selectedRouteId || bus.route.id === selectedRouteId) &&
+          (!activeRouteId || bus.route.id === activeRouteId) &&
           `${bus.bus_number} ${bus.route.name ?? ''} ${bus.company.name ?? ''}`
             .toLocaleLowerCase()
             .includes(query),
-      ),
-    [buses, query, selectedRouteId],
+      );
+    },
+    [activeRouteId, buses, query, selectedLiveBus],
   );
   const visibleStops = useMemo(
-    () => (query ? searchedStops : stops),
-    [query, searchedStops, stops],
+    () => (selectedSearchStop ? [selectedSearchStop] : query ? searchedStops : stops).filter(
+      (stop) => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude),
+    ),
+    [query, searchedStops, selectedSearchStop, stops],
   );
   const visibleRoutes = useMemo(
     () =>
@@ -297,19 +440,92 @@ export default function LiveBusTrackingScreen() {
       ),
     [routes, query],
   );
-  const routeCoordinates = routeStops
-    .filter(
-      (stop): stop is StopInfo & { latitude: number; longitude: number } =>
-        stop.latitude !== null && stop.longitude !== null,
-    )
-    .map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude }));
-  const stopCenter = visibleStops.find(
+  const tripRouteStops = useMemo(
+    () =>
+      getStopsForTrip(
+        routeStopsRouteId === activeRouteId ? routeStops : [],
+        selectedLiveBus?.start_stop_id ?? null,
+        selectedLiveBus?.end_stop_id ?? null,
+      ),
+    [activeRouteId, routeStops, routeStopsRouteId, selectedLiveBus?.end_stop_id, selectedLiveBus?.start_stop_id],
+  );
+  const pickupStopId = tripRouteStops.some((stop) => stop.id === selectedLiveBus?.start_stop_id)
+    ? selectedLiveBus?.start_stop_id ?? null
+    : tripRouteStops[0]?.id ?? null;
+  const destinationStopId = tripRouteStops.some((stop) => stop.id === selectedLiveBus?.end_stop_id)
+    ? selectedLiveBus?.end_stop_id ?? null
+    : tripRouteStops[tripRouteStops.length - 1]?.id ?? null;
+  const routeCoordinates = useMemo(
+    () =>
+      tripRouteStops
+        .filter(
+          (stop): stop is StopInfo & { latitude: number; longitude: number } =>
+            stop.latitude !== null && stop.longitude !== null,
+        )
+        .map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude })),
+    [tripRouteStops],
+  );
+  const routeProgressIndex = useMemo(() => {
+    if (!selectedLiveBus || selectedLiveBus.trip_id === null) return -1;
+    const reportedIndex =
+      selectedLiveBus.current_stop_sequence === null
+        ? -1
+        : tripRouteStops.findIndex(
+            (stop) => stop.sequence === selectedLiveBus.current_stop_sequence,
+          );
+    const gpsIndex = nearestRouteStopIndex(tripRouteStops, {
+      latitude: selectedLiveBus.latitude,
+      longitude: selectedLiveBus.longitude,
+    });
+    return Math.max(reportedIndex, gpsIndex);
+  }, [selectedLiveBus, tripRouteStops]);
+  const remainingRouteCoordinates = useMemo(() => {
+    if (!selectedLiveBus || selectedLiveBus.trip_id === null) return [];
+    const nextStops = tripRouteStops
+      .slice(Math.max(routeProgressIndex, -1) + 1)
+      .filter(
+        (stop): stop is StopInfo & { latitude: number; longitude: number } =>
+          stop.latitude !== null && stop.longitude !== null,
+      )
+      .map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude }));
+    return [
+      { latitude: selectedLiveBus.latitude, longitude: selectedLiveBus.longitude },
+      ...nextStops,
+    ];
+  }, [routeProgressIndex, selectedLiveBus, tripRouteStops]);
+  const routeMapStops = useMemo<TrackingRouteStop[]>(
+    () =>
+      tripRouteStops.flatMap((stop, index) => {
+        if (stop.latitude === null || stop.longitude === null) return [];
+        return [
+          {
+            id: stop.id,
+            name: stop.name,
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+            sequence: index + 1,
+            isPickup: stop.id === pickupStopId,
+            isDestination: stop.id === destinationStopId,
+          },
+        ];
+      }),
+    [destinationStopId, pickupStopId, tripRouteStops],
+  );
+  const routeFitKey =
+    activeRouteId !== null && routeCoordinates.length > 1
+      ? `${selectedLiveBus?.trip_id ?? `route-${activeRouteId}`}:${routeCoordinates
+          .map((point) => `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}`)
+          .join(';')}`
+      : '';
+  const stopCenter = selectedSearchStop ?? visibleStops.find(
     (stop) => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude),
   );
   const mapCenter =
-    selectedRouteId && routeCoordinates.length
+    activeRouteId && routeCoordinates.length
       ? routeCoordinates[0]
-      : (location ??
+      : (selectedSearchStop
+          ? { latitude: selectedSearchStop.latitude, longitude: selectedSearchStop.longitude }
+          : location ??
           (stopCenter
             ? { latitude: stopCenter.latitude, longitude: stopCenter.longitude }
             : undefined));
@@ -351,15 +567,69 @@ export default function LiveBusTrackingScreen() {
           value={search}
           onChangeText={(value) => {
             setSearch(value);
+            setSelectedSearchStop(null);
+            setSearchedStops([]);
             setSearchError(null);
-            if (!value.trim()) setSearchedStops([]);
+            setSearchingStops(value.trim().length >= 2);
           }}
-          placeholder="Search bus, route, company, or stop"
+          placeholder="Search buses, routes, or bus stops"
           placeholderTextColor={theme.tokens.textMuted}
           style={styles.search}
           accessibilityLabel="Search live buses and nearby stops"
         />
       </View>
+      {query && !selectedSearchStop ? (
+        <View style={styles.searchSuggestions}>
+          {searchingStops ? (
+            <View style={styles.searchStatus}>
+              <ActivityIndicator size="small" color={theme.tokens.actionPrimary} />
+              <AppText style={styles.secondary}>Searching bus stops…</AppText>
+            </View>
+          ) : searchError ? (
+            <StatusBanner tone="error" message={searchError} />
+          ) : query.length < 2 ? (
+            <AppText style={styles.searchStatusText}>Enter at least 2 characters to search bus stops.</AppText>
+          ) : searchedStops.length ? (
+            <ScrollView
+              style={styles.suggestionsList}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+            >
+              {searchedStops.slice(0, 6).map((stop) => {
+                const hasCoordinates =
+                  Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude);
+                return (
+                  <Pressable
+                    key={stop.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !hasCoordinates }}
+                    disabled={!hasCoordinates}
+                    onPress={() => {
+                      setSelectedSearchStop(stop);
+                      setSearch(stop.name);
+                      setSearchError(null);
+                    }}
+                    style={[styles.suggestionRow, !hasCoordinates && styles.suggestionDisabled]}
+                  >
+                    <View style={styles.busRowText}>
+                      <AppText style={styles.message}>{stop.name}</AppText>
+                      <AppText style={styles.secondary}>
+                        {hasCoordinates
+                          ? `Stop ${stop.code} · Show on map`
+                          : `Stop ${stop.code} · Not mapped yet`}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <AppText style={styles.searchStatusText}>
+              No bus stops match “{search.trim()}”. Try a different stop name or code.
+            </AppText>
+          )}
+        </View>
+      ) : null}
 
       {loading && !location ? (
         <View style={styles.center}>
@@ -379,7 +649,14 @@ export default function LiveBusTrackingScreen() {
               />
               <View style={styles.locationActions}>
                 <PrimaryButton
-                  title={permissionGranted ? 'Retry nearby tracking' : 'Enable nearby tracking'}
+                  loading={requestingLocation}
+                  title={
+                    permissionGranted
+                      ? 'Retry nearby tracking'
+                      : permissionCanAskAgain
+                        ? 'Enable nearby tracking'
+                        : 'Open app settings'
+                  }
                   onPress={() => void requestLocation()}
                 />
                 {permissionGranted ? (
@@ -393,11 +670,14 @@ export default function LiveBusTrackingScreen() {
 
           <TrackingMap
             regionKey={`${initialRegion.latitude.toFixed(4)}:${initialRegion.longitude.toFixed(4)}`}
+            routeFitKey={routeFitKey}
             initialRegion={initialRegion}
             showUserLocation={permissionGranted && Boolean(location)}
             buses={visibleBuses}
             stops={visibleStops}
+            routeStops={routeMapStops}
             routeCoordinates={routeCoordinates}
+            remainingRouteCoordinates={remainingRouteCoordinates}
             isStale={isStale}
             freshnessLabel={freshnessLabel}
             onSelectBus={(bus) => void selectBus(bus)}
@@ -406,8 +686,8 @@ export default function LiveBusTrackingScreen() {
           <View style={[styles.panel, { paddingBottom: Math.max(insets.bottom, Spacing.four) }]}>
             <View style={styles.panelHeader}>
               <AppText style={styles.panelTitle}>
-                {selectedBus
-                  ? `Bus ${selectedBus.bus_number}`
+                {selectedLiveBus
+                  ? `Bus ${selectedLiveBus.bus_number}`
                   : selectedRoute
                     ? selectedRoute.name
                     : `${visibleBuses.length} nearby ${visibleBuses.length === 1 ? 'bus' : 'buses'}`}
@@ -417,41 +697,62 @@ export default function LiveBusTrackingScreen() {
               </AppText>
             </View>
 
-            {selectedBus || selectedRoute ? (
+            {selectedLiveBus || selectedRoute ? (
               <ScrollView style={styles.busList} showsVerticalScrollIndicator={false}>
                 <View style={styles.selectedBus}>
                   <AppText style={styles.message}>
-                    {selectedBus
-                      ? `${selectedBus.company.name || 'Transport operator'} · ${selectedBus.route.name || 'Route unavailable'}`
+                    {selectedLiveBus
+                      ? `${selectedLiveBus.company.name || 'Transport operator'} · ${selectedLiveBus.route.name || 'Route unavailable'}`
                       : `${selectedRoute?.code ?? ''} · ${selectedRoute?.name ?? 'Route'}`}
                   </AppText>
-                  {selectedBus ? (
+                  {selectedLiveBus ? (
                     <View style={styles.selectedMetaRow}>
                       <StatusBadge
-                        label={freshnessLabel(selectedBus.last_seen_at)}
-                        tone={isStale(selectedBus.last_seen_at) ? 'neutral' : 'success'}
+                        label={freshnessLabel(selectedLiveBus.last_seen_at)}
+                        tone={isStale(selectedLiveBus.last_seen_at) ? 'neutral' : 'success'}
                       />
-                      {selectedBus.status ? (
-                        <AppText style={styles.secondary}>Status: {selectedBus.status}</AppText>
+                      {selectedLiveBus.status ? (
+                        <AppText style={styles.secondary}>Status: {selectedLiveBus.status}</AppText>
                       ) : null}
                     </View>
                   ) : null}
-                  {selectedBus?.route.destination ? (
+                  {liveBusError ? <StatusBanner tone="warning" message={liveBusError} /> : null}
+                  {selectedLiveBus?.route.destination ? (
                     <AppText style={styles.secondary}>
-                      Destination: {selectedBus.route.destination}
+                      Destination: {selectedLiveBus.route.destination}
                     </AppText>
                   ) : null}
-                  {!selectedBus && selectedRoute?.destination_stop ? (
+                  {!selectedLiveBus && selectedRoute?.destination_stop ? (
                     <AppText style={styles.secondary}>
                       Destination: {selectedRoute.destination_stop}
                     </AppText>
                   ) : null}
+                  {selectedLiveBus?.trip_id !== null &&
+                  selectedLiveBus?.trip_id !== undefined &&
+                  tripRouteStops.length > 0 ? (
+                    <AppText style={styles.secondary}>
+                      {routeProgressIndex >= 0
+                        ? `Progress: stop ${routeProgressIndex + 1} of ${tripRouteStops.length}`
+                        : 'Driver location is approaching the route'}
+                      {tripRouteStops[routeProgressIndex + 1]
+                        ? ` · Next: ${tripRouteStops[routeProgressIndex + 1].name}`
+                        : ' · Destination reached'}
+                    </AppText>
+                  ) : null}
                   {routeError ? <StatusBanner tone="error" message={routeError} /> : null}
-                  {routeStops.length > 0 ? (
+                  {tripRouteStops.length > 0 ? (
                     <View style={styles.stopsWrap}>
-                      {routeStops.map((stop) => (
+                      {tripRouteStops.map((stop, index) => (
                         <AppText key={stop.id} style={styles.stopLine}>
-                          {stop.sequence}. {stop.name}
+                          {index + 1}. {stop.name}
+                          {selectedLiveBus?.trip_id !== null &&
+                          selectedLiveBus?.trip_id !== undefined
+                            ? index < routeProgressIndex
+                              ? ' · Passed'
+                              : index === routeProgressIndex
+                                ? ' · Current'
+                                : ' · Upcoming'
+                            : ''}
                         </AppText>
                       ))}
                     </View>
@@ -493,7 +794,6 @@ export default function LiveBusTrackingScreen() {
                       </Pressable>
                     ))
                   : null}
-                {searchError ? <StatusBanner tone="error" message={searchError} /> : null}
                 {query && visibleStops.length ? (
                   <AppText style={styles.matchingHint}>
                     {visibleStops.length} matching stops shown on map.
@@ -522,7 +822,7 @@ export default function LiveBusTrackingScreen() {
                     </Pressable>
                   );
                 })}
-                {!visibleRoutes.length && !visibleBuses.length ? (
+                {!visibleRoutes.length && !visibleBuses.length && !visibleStops.length ? (
                   <AppText style={styles.emptyNotice}>
                     {permissionGranted
                       ? 'No active buses are reporting a recent location in this area.'
@@ -583,6 +883,44 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       minHeight: 44,
       fontSize: 14,
       fontFamily: FontFamilies.regular,
+    },
+    searchSuggestions: {
+      marginHorizontal: Spacing.four,
+      marginBottom: Spacing.two,
+      maxHeight: 210,
+      borderRadius: Radius.medium,
+      borderColor: tokens.border,
+      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: tokens.surfacePrimary,
+      overflow: 'hidden',
+    },
+    suggestionsList: {
+      maxHeight: 210,
+    },
+    suggestionRow: {
+      minHeight: 56,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.two,
+      borderBottomColor: tokens.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      justifyContent: 'center',
+    },
+    suggestionDisabled: {
+      opacity: 0.55,
+    },
+    searchStatus: {
+      minHeight: 48,
+      paddingHorizontal: Spacing.three,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    searchStatusText: {
+      color: tokens.textSecondary,
+      fontSize: 13,
+      fontFamily: FontFamilies.regular,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.three,
     },
     panel: {
       maxHeight: '46%',

@@ -410,9 +410,15 @@ export default function DriverConsoleScreen() {
     try {
       const current = trips.find((t) => t.id === tripId)?.current_stop_sequence ?? 0;
       const res = await updateTripProgress(tripId, { stop_sequence: current + 1 });
-      if (res.ok) {
-        Alert.alert('Stop updated', `Arrived at stop #${current + 1}.`);
-        await loadDriverData(true);
+      if (res.ok && res.data) {
+        const updatedSequence = res.data.trip.current_stop_sequence ?? current + 1;
+        setTrips((currentTrips) =>
+          currentTrips.map((trip) =>
+            trip.id === tripId
+              ? { ...trip, current_stop_sequence: updatedSequence }
+              : trip,
+          ),
+        );
       } else {
         Alert.alert('Error', res.message || 'Could not update stop.');
       }

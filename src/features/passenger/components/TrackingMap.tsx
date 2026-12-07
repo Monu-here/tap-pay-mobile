@@ -6,8 +6,19 @@ import { FontFamilies } from '@/constants/typography';
 import type { PublicNearbyBus, PublicStop } from '@/features/transit/services/transitApi';
 import { useTheme } from '@/hooks/use-theme';
 
+export type TrackingRouteStop = {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  sequence: number;
+  isPickup: boolean;
+  isDestination: boolean;
+};
+
 export type TrackingMapProps = {
   regionKey: string;
+  routeFitKey: string;
   initialRegion: {
     latitude: number;
     longitude: number;
@@ -17,7 +28,9 @@ export type TrackingMapProps = {
   showUserLocation: boolean;
   buses: PublicNearbyBus[];
   stops: PublicStop[];
+  routeStops: TrackingRouteStop[];
   routeCoordinates: { latitude: number; longitude: number }[];
+  remainingRouteCoordinates: { latitude: number; longitude: number }[];
   isStale: (lastSeenAt: string | null) => boolean;
   freshnessLabel: (lastSeenAt: string | null) => string;
   onSelectBus: (bus: PublicNearbyBus) => void;
