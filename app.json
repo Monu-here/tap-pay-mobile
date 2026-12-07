@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Gantbya Pay",
+    "name": "Eyatra",
     "slug": "eyatra",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,11 +9,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.tappay.mobile",
+      "bundleIdentifier": "com.eytra.mobile",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
-      "package": "com.tappay.mobile",
+      "package": "com.eytra.mobile",
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
