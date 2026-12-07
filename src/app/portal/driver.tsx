@@ -1116,7 +1116,7 @@ export default function DriverConsoleScreen() {
                 </View>
                 <View style={styles.opCopy}>
                   <AppText style={styles.opTitle}>Help &amp; support</AppText>
-                  <AppText style={styles.opSubtitle}>Contact Gantbya Pay support team</AppText>
+                  <AppText style={styles.opSubtitle}>Contact Eyatra support team</AppText>
                 </View>
                 <SymbolView
                   name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}

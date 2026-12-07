@@ -77,7 +77,7 @@ export default function PassengerQrScreen() {
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <AppScreenHeader
         title="My QR Pass"
-        subtitle="Gantbya Pay transit token"
+        subtitle="Eyatra transit token"
         backButton={{ fallbackHref: '/(tabs)/home' }}
         rightAction={
           <AppHeaderIconButton
@@ -201,7 +201,7 @@ export default function PassengerQrScreen() {
                 • Each code is dynamically signed and refreshes automatically every 2 minutes.
               </AppText>
               <AppText style={[styles.noteItem, { color: theme.textSecondary }]}>
-                • Fare is deducted directly from your Gantbya Wallet after driver validation.
+                • Fare is deducted directly from your Eyatra Wallet after driver validation.
               </AppText>
             </View>
           </>

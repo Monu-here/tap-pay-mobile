@@ -178,7 +178,7 @@ export default function WalletScreen() {
     }
 
     const lines = [
-      'Gantbya Pay Wallet Statement',
+      'Eyatra Wallet Statement',
       `Available Balance: ${wallet?.balance_formatted || 'Rs. 0.00'}`,
       `Total Top-ups (Credits): ${statementSummary?.total_credits?.formatted || 'Rs. 0.00'}`,
       `Total Fares (Debits): ${statementSummary?.total_debits?.formatted || 'Rs. 0.00'}`,
@@ -193,7 +193,7 @@ export default function WalletScreen() {
 
     try {
       await Share.share({
-        title: 'Gantbya Pay Wallet Statement',
+        title: 'Eyatra Wallet Statement',
         message: lines.join('\n'),
       });
     } catch {

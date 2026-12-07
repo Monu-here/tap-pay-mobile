@@ -118,7 +118,7 @@ export default function PassengerFeedbackScreen() {
             {submitted ? 'Thank you for riding' : 'How was your ride?'}
           </AppText>
           <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Your feedback helps improve Gantbya Pay transit service.
+            Your feedback helps improve Eyatra transit service.
           </AppText>
 
           {routeName || busNumber || fare || ticketNumber ? (

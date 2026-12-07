@@ -141,7 +141,7 @@ export async function registerCurrentDeviceForFcm(
     });
 
     if (!result.ok) {
-      return { ok: false, reason: 'api', message: result.message ?? 'Could not register this device with Gantbya Pay API.' };
+      return { ok: false, reason: 'api', message: result.message ?? 'Could not register this device with Eyatra.' };
     }
 
     registeredFcmToken = token;

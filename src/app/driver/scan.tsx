@@ -187,7 +187,7 @@ export default function DriverScanScreen() {
             <EmptyState
               icon={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }}
               title="Camera access required"
-              description="Gantbya Pay needs camera permission to scan passenger transit QR codes on boarding."
+              description="Eyatra needs camera permission to scan passenger transit QR codes on boarding."
             />
             <View style={styles.permActions}>
               <PrimaryButton title="Grant camera access" onPress={() => void requestPermission()} />

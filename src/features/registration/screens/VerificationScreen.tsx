@@ -134,7 +134,7 @@ export function VerificationScreen() {
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <AppScreenHeader
         title="Phone Verification"
-        subtitle="Gantbya Pay security"
+        subtitle="Eyatra security"
         showBack={!REQUIRE_VERIFICATION}
         backButton={{
           accessibilityLabel: 'Back to Home',

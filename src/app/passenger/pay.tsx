@@ -111,7 +111,7 @@ export default function PassengerPayScreen() {
         } else {
           setError(
             result.message ||
-              'Invalid or unrecognized transit QR. Scan an authorized Gantbya Pay driver QR code.',
+              'Invalid or unrecognized transit QR. Scan an authorized Eyatra driver QR code.',
           );
           setQrPayload(null);
         }
@@ -200,7 +200,7 @@ export default function PassengerPayScreen() {
     Linking.openSettings().catch(() => {
       Alert.alert(
         'Unable to open settings',
-        'Open your device settings and allow camera access for Gantbya Pay.',
+        'Open your device settings and allow camera access for Eyatra.',
       );
     });
   };
@@ -376,7 +376,7 @@ export default function PassengerPayScreen() {
                     Camera access needed
                   </AppText>
                   <AppText style={[styles.permBody, { color: theme.textSecondary }]}>
-                    Gantbya Pay uses your camera to scan the driver&apos;s QR code on public buses.
+                    Eyatra uses your camera to scan the driver&apos;s QR code on public buses.
                   </AppText>
                   <PrimaryButton
                     label="Allow Camera Access"
@@ -677,7 +677,7 @@ export default function PassengerPayScreen() {
                 Authorize payment
               </AppText>
               <AppText style={[styles.mpinDescription, { color: theme.textSecondary }]}>
-                Pay NPR {((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)} from your Gantbya Wallet
+                Pay NPR {((quote?.fare.amount_minor ?? 0) / 100).toFixed(2)} from your Eyatra Wallet
               </AppText>
             </View>
 

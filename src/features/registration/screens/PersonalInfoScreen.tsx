@@ -153,7 +153,7 @@ export function PersonalInfoScreen() {
         <View style={styles.headingBlock}>
           <AppText style={[styles.title, { color: theme.text }]}>Create account</AppText>
           <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Enter your personal details to set up your Gantbya Pay account.
+            Enter your personal details to set up your Eyatra account.
           </AppText>
         </View>
 

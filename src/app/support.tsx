@@ -118,7 +118,7 @@ export default function SupportScreen() {
       return;
     }
     if (category === 'payment_dispute' && transactionReference.trim().length !== 26) {
-      setFormError('Enter the 26-character Gantbya Pay transaction reference for the payment.');
+      setFormError('Enter the 26-character Eyatra transaction reference for the payment.');
       return;
     }
 
@@ -252,7 +252,7 @@ export default function SupportScreen() {
               >
                 <View style={styles.messageHeaderRow}>
                   <AppText style={[styles.messageAuthor, item.is_staff && styles.staffAuthor]}>
-                    {item.is_staff ? 'Gantbya Pay Support' : 'You'}
+                    {item.is_staff ? 'Eyatra Support' : 'You'}
                   </AppText>
                   <AppText style={styles.ticketMeta}>
                     {item.created_at ? new Date(item.created_at).toLocaleString() : 'Time unavailable'}
@@ -305,7 +305,7 @@ export default function SupportScreen() {
           }
         >
           <AppText style={styles.intro}>
-            Report payment disputes, transit card issues, or account questions directly to Gantbya Pay Support.
+            Report payment disputes, transit card issues, or account questions directly to Eyatra Support.
           </AppText>
 
           {loading && !refreshing ? <SupportSkeleton /> : null}
@@ -416,7 +416,7 @@ export default function SupportScreen() {
                 </View>
                 {category === 'payment_dispute' ? (
                   <>
-                    <AppText style={styles.fieldLabel}>Gantbya Pay transaction reference</AppText>
+                    <AppText style={styles.fieldLabel}>Eyatra transaction reference</AppText>
                     <AppTextInput
                       accessibilityLabel="Transaction reference"
                       style={styles.input}

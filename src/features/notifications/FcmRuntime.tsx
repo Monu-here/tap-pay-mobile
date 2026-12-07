@@ -105,7 +105,7 @@ export function FcmRuntime() {
       // Foreground message handler
       const unsubscribeForeground = fcm.onMessage(messagingInstance, async (remoteMessage: RemoteMessage) => {
         if (!mounted) return;
-        const title = remoteMessage.notification?.title ?? 'Gantbya Pay';
+        const title = remoteMessage.notification?.title ?? 'Eyatra';
         const body = remoteMessage.notification?.body ?? 'New notification received.';
         console.log('FCM foreground message received:', { title, body, data: remoteMessage.data });
       });

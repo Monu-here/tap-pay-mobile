@@ -79,7 +79,7 @@ export default function ForgotPasswordScreen() {
               Reset your password
             </AppText>
             <AppText style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Enter the email linked to your Gantbya Pay account and we&apos;ll send a reset token.
+              Enter the email linked to your Eyatra account and we&apos;ll send a reset token.
             </AppText>
           </View>
 

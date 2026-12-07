@@ -99,11 +99,11 @@ export function SuccessScreen() {
 
         <StatusBanner
           tone="info"
-          message="Your identity documents are under review. You can sign in to Gantbya Pay now."
+          message="Your identity documents are under review. You can sign in to Eyatra now."
         />
       </View>
 
-      <PrimaryButton label="Sign In to Gantbya Pay" onPress={handleDone} />
+      <PrimaryButton label="Sign In to Eyatra" onPress={handleDone} />
     </View>
   );
 }

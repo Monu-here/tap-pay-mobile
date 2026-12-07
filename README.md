@@ -2,7 +2,7 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
-## Gantabya Pay API and Live Tracking
+## Eyatra API and Live Tracking
 
 Set `EXPO_PUBLIC_API_BASE_URL` to the full versioned API URL, including `/api/v1`.
 Use `https://gantabyapayapi.devnextechnology.com/api/v1` for production. For a

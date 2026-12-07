@@ -407,7 +407,7 @@ export default function HomeScreen() {
               </Pressable>
             ) : null}
 
-            {/* Gantbya Pay Transit & Wallet Card */}
+            {/* Eyatra Transit & Wallet Card */}
             <View
               style={[
                 styles.transitCard,

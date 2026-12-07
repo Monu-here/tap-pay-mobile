@@ -96,7 +96,7 @@ export function OnboardingScreen({
             style={styles.logoImage}
             contentFit="contain"
           />
-          <AppText style={[styles.brandName, { color: theme.text }]}>Gantbya Pay</AppText>
+          <AppText style={[styles.brandName, { color: theme.text }]}>Eyatra</AppText>
         </View>
 
         <View style={styles.headerRight}>

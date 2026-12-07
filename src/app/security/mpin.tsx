@@ -246,7 +246,7 @@ export default function MpinSettingsScreen() {
                   tintColor={theme.tokens.textMuted}
                 />
                 <AppText style={styles.noticeText}>
-                  Never share your MPIN. Gantbya Pay staff will never ask you for it.
+                  Never share your MPIN. Eyatra staff will never ask you for it.
                 </AppText>
               </View>
             </>

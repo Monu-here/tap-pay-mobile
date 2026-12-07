@@ -72,7 +72,7 @@ const SETTINGS_CATEGORIES: {
   status: 'editable' | 'limited' | 'read-only' | 'unavailable';
 }[] = [
   { id: 'general', title: 'General platform settings', description: 'Platform identity, support contacts, language, timezone, notices and help links.', status: 'editable' },
-  { id: 'appearance', title: 'Branding and appearance', description: 'The mobile app uses the Gantbya Pay green and neutral palette. Custom colors and per-company themes are not supported.', status: 'read-only' },
+  { id: 'appearance', title: 'Branding and appearance', description: 'The mobile app uses the Eyatra green and neutral palette. Custom colors and per-company themes are not supported.', status: 'read-only' },
   { id: 'transport', title: 'Transport and fare policies', description: 'Current wallet fare guardrails are enforced. Fare rules remain managed through company fare workflows.', status: 'limited' },
   { id: 'payments', title: 'Payments and wallets', description: 'Wallet top-up and balance limits are editable. Provider credentials and payment verification remain server-managed.', status: 'limited' },
   { id: 'companies', title: 'Company management policies', description: 'Control whether platform company registrations are accepted and whether newly created companies must remain pending approval.', status: 'editable' },
@@ -1525,7 +1525,7 @@ export default function AdminPortalScreen() {
               <View style={styles.emptyBox}><AppText style={styles.emptyText}>No payment attempts were recorded in this period.</AppText></View>
             ) : null}
             {paymentCursor ? <LoadMoreButton busy={moreBusy} onPress={() => void loadMore('payments')} styles={styles} /> : null}
-            <AppText style={styles.sectionTitle}>Gantbya Pay QR transport transactions</AppText>
+            <AppText style={styles.sectionTitle}>Eyatra QR transport transactions</AppText>
             <View style={styles.paymentSummaryRow}>
               {Object.entries(qrPaymentSummary).map(([status, summary]) => (
                 <View key={status} style={styles.paymentSummaryCard}>

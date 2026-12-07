@@ -218,7 +218,7 @@ export default function ProfileScreen() {
   const handleRevokeSession = async (tokenId: number) => {
     Alert.alert(
       'Sign Out Device',
-      'Revoke access and log out this device from Gantbya Pay?',
+      'Revoke access and log out this device from Eyatra?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -238,7 +238,7 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out of Gantbya Pay?', [
+    Alert.alert('Sign Out', 'Are you sure you want to sign out of Eyatra?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -251,7 +251,7 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const name = (profileData?.name as string) || session.user?.name || 'Gantbya Commuter';
+  const name = (profileData?.name as string) || session.user?.name || 'Eyatra Commuter';
   const email = (profileData?.email as string) || session.user?.email || '';
   const phone = (profileData?.phone as string) || session.user?.phone || 'No phone added';
   const roleType = (profileData?.type as string) || session.user?.type || 'passenger';
@@ -459,7 +459,7 @@ export default function ProfileScreen() {
             />
 
             <AppText style={[styles.versionText, { color: theme.textMuted }]}>
-              Gantbya Pay v1.0.0 · Nepal
+              Eyatra v1.0.0 · Nepal
             </AppText>
           </>
         )}
@@ -687,7 +687,7 @@ export default function ProfileScreen() {
                   Active devices ({sessions.length})
                 </AppText>
                 <AppText style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-                  Devices signed into your Gantbya Pay account
+                  Devices signed into your Eyatra account
                 </AppText>
               </View>
               <Pressable onPress={() => setSessionsModalVisible(false)} hitSlop={8}>

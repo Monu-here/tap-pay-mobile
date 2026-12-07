@@ -100,7 +100,7 @@ export default function DriverTripQrScreen() {
                 />
               </View>
               <AppText style={styles.scanHint}>
-                Ask passengers to scan this code with Gantbya Pay to pay their fare.
+                Ask passengers to scan this code with Eyatra to pay their fare.
               </AppText>
             </View>
 

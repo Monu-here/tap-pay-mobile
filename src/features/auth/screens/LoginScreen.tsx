@@ -246,7 +246,7 @@ export function LoginScreen() {
             />
           </View>
           <View style={styles.brandCopy}>
-            <AppText style={[styles.appName, { color: theme.text }]}>Gantbya Pay</AppText>
+            <AppText style={[styles.appName, { color: theme.text }]}>Eyatra</AppText>
             <AppText style={[styles.appTagline, { color: theme.textMuted }]}>
               Nepal Public Transit &amp; Wallet
             </AppText>

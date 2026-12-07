@@ -140,7 +140,7 @@ export default function ConvertRewardsScreen() {
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <AppScreenHeader
         title="Convert to Wallet"
-        subtitle="Gantbya Pay rewards"
+        subtitle="Eyatra rewards"
         backButton={{ accessibilityLabel: 'Back to rewards', fallbackHref: '/passenger/rewards' }}
       />
 
@@ -278,7 +278,7 @@ export default function ConvertRewardsScreen() {
             <AppText style={[styles.modalBody, { color: theme.textSecondary }]}>
               Convert {parsedPoints.toLocaleString()} points at {dashboard?.points_per_npr} points per
               NPR 1 and credit {walletCredit === null ? '—' : formatMinor(walletCredit)} to your
-              Gantbya Pay wallet?
+              Eyatra wallet?
             </AppText>
             <AppText style={[styles.meta, { color: theme.textMuted }]}>
               Points remaining: {remainingPoints.toLocaleString()}

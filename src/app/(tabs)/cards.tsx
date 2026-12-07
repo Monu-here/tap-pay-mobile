@@ -213,7 +213,7 @@ function CardVisual({
         <View style={styles.cardLabelWrap}>
           <AppText style={styles.cardVisualLabelSmall}>CARD LABEL</AppText>
           <AppText style={styles.cardVisualName} numberOfLines={1}>
-            {card.label || 'Gantbya Transit'}
+            {card.label || 'Eyatra Transit'}
           </AppText>
         </View>
         <View style={styles.visualBadge}>
@@ -583,7 +583,7 @@ export default function CardsScreen() {
           <EmptyState
             icon={{ ios: 'wave.3.right', android: 'nfc', web: 'nfc' }}
             title="No transit card"
-            description="Issue a Gantbya Pay transit card to your account and activate it for bus rides."
+            description="Issue an Eyatra transit card to your account and activate it for bus rides."
             actionLabel="Issue Transit Card"
             onAction={() => setRegisterModalVisible(true)}
           />
@@ -820,7 +820,7 @@ export default function CardsScreen() {
       >
         <View style={styles.form}>
           <AppText style={[styles.fieldHelp, { color: theme.textSecondary }]}>
-            Issue a Gantbya Pay transit card to your account. You can activate it right after.
+            Issue an Eyatra transit card to your account. You can activate it right after.
           </AppText>
           {registerError ? <StatusBanner tone="error" message={registerError} /> : null}
         </View>

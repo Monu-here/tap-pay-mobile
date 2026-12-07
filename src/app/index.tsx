@@ -116,7 +116,7 @@ export default function Index() {
         />
       </View>
       <View style={styles.textGroup}>
-        <AppText style={[styles.brand, { color: theme.text }]}>Gantbya Pay</AppText>
+        <AppText style={[styles.brand, { color: theme.text }]}>Eyatra</AppText>
         <AppText style={[styles.tagline, { color: theme.textSecondary }]}>
           Public Transit &amp; Digital Wallet
         </AppText>

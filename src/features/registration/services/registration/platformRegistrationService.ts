@@ -239,7 +239,7 @@ export class PlatformRegistrationService implements RegistrationService {
       }
       return {
         ok: false,
-        message: 'Could not reach the Gantbya Pay server. Check your internet connection. For a local build, make sure your phone can reach the API server on the same network.',
+        message: 'Could not reach Eyatra. Check your internet connection. For a local build, make sure your phone can reach the API server on the same network.',
       };
     }
 

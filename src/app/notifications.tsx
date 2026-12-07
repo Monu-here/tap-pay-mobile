@@ -154,7 +154,7 @@ export default function NotificationsScreen() {
 
       <AppScreenHeader
         title="Notifications"
-        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'Gantbya Pay alerts'}
+        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'Eyatra alerts'}
         backButton={{ fallbackHref: '/(tabs)/home' }}
         rightAction={
           unreadCount > 0 ? (
